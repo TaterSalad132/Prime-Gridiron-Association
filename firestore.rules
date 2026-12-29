@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isCommissioner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email.lower() in [
+            'tylersummerfield52215@gmail.com',
+            'shannonhorne2@gmail.com'
+          ]
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Validation Blueprint: LeagueConfig
+    function isValidLeagueConfigFields(data) {
+      return data.sleeperLeagueId is string
+        && data.sleeperLeagueId.size() <= 32
+        && data.sleeperLeagueId.matches('^[0-9]*$')
+        && (!('leagueName' in data) || (data.leagueName is string && data.leagueName.size() <= 120))
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+    function isValidLeagueConfigCreate(data) {
+      return data.keys().hasAll(['sleeperLeagueId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['sleeperLeagueId', 'leagueName', 'updatedBy', 'updatedAt'])
+        && isValidLeagueConfigFields(data);
+    }
+    function isValidLeagueConfigUpdate(data) {
+      return data.keys().hasOnly(['sleeperLeagueId', 'leagueName', 'updatedBy', 'updatedAt'])
+        && isValidLeagueConfigFields(data);
+    }
+
+    // Validation Blueprint: SeasonHistory
+    function isValidSeasonHistoryFields(data, seasonId) {
+      return data.id is string
+        && data.id == seasonId
+        && isValidId(data.id)
+        && data.year is number
+        && data.year >= 1990
+        && data.year <= 2100
+        && data.champion is string && data.champion.size() <= 120
+        && data.runnerUp is string && data.runnerUp.size() <= 120
+        && data.lastPlace is string && data.lastPlace.size() <= 120
+        && data.regSeasonFirst is string && data.regSeasonFirst.size() <= 160
+        && data.notes is string && data.notes.size() <= 500
+        && (!('isMemorialTribute' in data) || data.isMemorialTribute is bool)
+        && (!('memorialTitle' in data) || (data.memorialTitle is string && data.memorialTitle.size() <= 160))
+        && (!('memorialMessage' in data) || (data.memorialMessage is string && data.memorialMessage.size() <= 1000))
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.updatedAt == request.time;
+    }
+    function isValidSeasonHistoryCreate(data, seasonId) {
+      return data.keys().hasAll([
+          'id', 'year', 'champion', 'runnerUp', 'lastPlace',
+          'regSeasonFirst', 'notes', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'year', 'champion', 'runnerUp', 'lastPlace',
+          'regSeasonFirst', 'notes', 'isMemorialTribute',
+          'memorialTitle', 'memorialMessage', 'updatedBy', 'updatedAt'
+        ])
+        && isValidSeasonHistoryFields(data, seasonId);
+    }
+    function isValidSeasonHistoryUpdate(data, seasonId) {
+      return data.keys().hasOnly([
+          'id', 'year', 'champion', 'runnerUp', 'lastPlace',
+          'regSeasonFirst', 'notes', 'isMemorialTribute',
+          'memorialTitle', 'memorialMessage', 'updatedBy', 'updatedAt'
+        ])
+        && isValidSeasonHistoryFields(data, seasonId)
+        && data.id == existing().id;
+    }
+
+    // Validation Blueprint: BanterPost
+    function isValidBanterPostFields(data, postId) {
+      return data.id is string
+        && data.id == postId
+        && isValidId(data.id)
+        && data.season is number
+        && data.season >= 2000
+        && data.season <= 2100
+        && data.week is string && data.week.size() >= 1 && data.week.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 64
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 32
+        && data.excerpt is string && data.excerpt.size() <= 400
+        && data.content is list
+        && data.content.size() >= 1
+        && data.content.size() <= 40
+        && data.content[0] is string
+        && (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 300))
+        && (!('coverAlt' in data) || (data.coverAlt is string && data.coverAlt.size() <= 200))
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.updatedAt == request.time;
+    }
+    function isValidBanterPostCreate(data, postId) {
+      return data.keys().hasAll([
+          'id', 'season', 'week', 'title', 'date', 'author',
+          'readTime', 'excerpt', 'content', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'season', 'week', 'title', 'date', 'author',
+          'readTime', 'excerpt', 'content', 'coverImage', 'coverAlt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidBanterPostFields(data, postId)
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+    function isValidBanterPostUpdate(data, postId) {
+      return data.keys().hasOnly([
+          'id', 'season', 'week', 'title', 'date', 'author',
+          'readTime', 'excerpt', 'content', 'coverImage', 'coverAlt',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidBanterPostFields(data, postId)
+        && data.id == existing().id
+        && data.createdBy == existing().createdBy
+        && data.createdAt == existing().createdAt;
+    }
+
+    // Validation Blueprint: RuleProposal
+    function isValidRuleProposalFields(data, proposalId) {
+      return data.id is string
+        && data.id == proposalId
+        && isValidId(data.id)
+        && data.season is number
+        && data.season >= 2024
+        && data.season <= 2100
+        && data.kind is string
+        && data.kind in ['proposal', 'ballot']
+        && data.status is string
+        && data.status in ['proposed', 'ballot', 'passed', 'failed', 'tabled']
+        && data.article is string && data.article.size() >= 1 && data.article.size() <= 64
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 1000
+        && data.rationale is string && data.rationale.size() <= 1000
+        && data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 80
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.updatedAt == request.time;
+    }
+    function isValidRuleProposalCreate(data, proposalId) {
+      return data.keys().hasAll([
+          'id', 'season', 'kind', 'status', 'article', 'title',
+          'summary', 'rationale', 'submittedByName', 'createdBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'season', 'kind', 'status', 'article', 'title',
+          'summary', 'rationale', 'submittedByName', 'createdBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidRuleProposalFields(data, proposalId)
+        && data.createdBy == request.auth.uid
+        && data.createdAt == request.time;
+    }
+    function isValidRuleProposalUpdate(data, proposalId) {
+      return data.keys().hasOnly([
+          'id', 'season', 'kind', 'status', 'article', 'title',
+          'summary', 'rationale', 'submittedByName', 'createdBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidRuleProposalFields(data, proposalId)
+        && data.id == existing().id
+        && data.createdBy == existing().createdBy
+        && data.createdAt == existing().createdAt;
+    }
+
+    // Validation Blueprint: ProposalVote
+    function isValidProposalVote(data, voterUid) {
+      return data.keys().hasAll(['voterUid', 'voterName', 'choice', 'updatedAt'])
+        && data.keys().hasOnly(['voterUid', 'voterName', 'choice', 'updatedAt'])
+        && data.voterUid is string
+        && data.voterUid == voterUid
+        && data.voterUid == request.auth.uid
+        && data.voterName is string && data.voterName.size() >= 1 && data.voterName.size() <= 80
+        && data.choice is string && data.choice in ['yes', 'no', 'abstain']
+        && data.updatedAt == request.time;
+    }
+
+    // /config/{configId}: Public read (non-PII Sleeper League ID), commissioner-only write
+    match /config/{configId} {
+      allow get: if isValidId(configId) && configId == 'league';
+      allow create: if isCommissioner()
+        && isValidId(configId)
+        && configId == 'league'
+        && isValidLeagueConfigCreate(incoming());
+      allow update: if isCommissioner()
+        && isValidId(configId)
+        && configId == 'league'
+        && isValidLeagueConfigUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sleeperLeagueId', 'leagueName', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isCommissioner() && isValidId(configId) && configId == 'league';
+    }
+
+    // /history/{seasonId}: Public read (non-PII league archive), commissioner-only write
+    match /history/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if true;
+      allow create: if isCommissioner()
+        && isValidId(seasonId)
+        && isValidSeasonHistoryCreate(incoming(), seasonId);
+      allow update: if isCommissioner()
+        && isValidId(seasonId)
+        && isValidSeasonHistoryUpdate(incoming(), seasonId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'year', 'champion', 'runnerUp', 'lastPlace',
+          'regSeasonFirst', 'notes', 'isMemorialTribute',
+          'memorialTitle', 'memorialMessage', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isCommissioner() && isValidId(seasonId);
+    }
+
+    // /banter/{postId}: Public read (non-PII commissioner columns), commissioner-only write
+    match /banter/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if true;
+      allow create: if isCommissioner()
+        && isValidId(postId)
+        && isValidBanterPostCreate(incoming(), postId);
+      allow update: if isCommissioner()
+        && isValidId(postId)
+        && isValidBanterPostUpdate(incoming(), postId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'season', 'week', 'title', 'date', 'author',
+          'readTime', 'excerpt', 'content', 'coverImage', 'coverAlt', 'updatedAt'
+        ]);
+      allow delete: if isCommissioner() && isValidId(postId);
+    }
+
+    // /proposals/{proposalId}: Public read; verified users submit proposals; commissioner manages ballot
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId);
+      allow list: if true;
+      allow create: if isVerifiedUser()
+        && isValidId(proposalId)
+        && isValidRuleProposalCreate(incoming(), proposalId)
+        && (
+          isCommissioner()
+          || (incoming().kind == 'proposal' && incoming().status == 'proposed')
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(proposalId)
+        && isValidRuleProposalUpdate(incoming(), proposalId)
+        && (
+          (
+            isCommissioner()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'season', 'kind', 'status', 'article', 'title',
+              'summary', 'rationale', 'submittedByName', 'updatedAt'
+            ])
+          )
+          || (
+            existing().createdBy == request.auth.uid
+            && existing().status == 'proposed'
+            && incoming().status == 'proposed'
+            && incoming().kind == existing().kind
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'article', 'title', 'summary', 'rationale', 'submittedByName', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(proposalId)
+        && (
+          isCommissioner()
+          || (existing().createdBy == request.auth.uid && existing().status == 'proposed')
+        );
+
+      // /proposals/{proposalId}/votes/{voterUid}: One vote per verified user while item is on ballot
+      match /votes/{voterUid} {
+        allow get: if isValidId(proposalId) && isValidUid(voterUid);
+        allow list: if isValidId(proposalId);
+        allow create: if isVerifiedUser()
+          && isValidId(proposalId)
+          && isValidUid(voterUid)
+          && isValidProposalVote(incoming(), voterUid)
+          && get(/databases/$(database)/documents/proposals/$(proposalId)).data.status == 'ballot';
+        allow update: if isVerifiedUser()
+          && isValidId(proposalId)
+          && isValidUid(voterUid)
+          && isValidProposalVote(incoming(), voterUid)
+          && existing().voterUid == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'voterName', 'choice', 'updatedAt'
+          ])
+          && get(/databases/$(database)/documents/proposals/$(proposalId)).data.status == 'ballot';
+        allow delete: if isVerifiedUser()
+          && isValidId(proposalId)
+          && isValidUid(voterUid)
+          && (
+            isCommissioner()
+            || (
+              existing().voterUid == request.auth.uid
+              && get(/databases/$(database)/documents/proposals/$(proposalId)).data.status == 'ballot'
+            )
+          );
+      }
+    }
+
+    // /admins/{adminUid}: Only commissioner can inspect own doc; writes disallowed from client
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow write: if false;
+    }
+  }
+}

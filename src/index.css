@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #082016;
+  --color-surface: #0E2F21;
+  --color-surface-elevated: #14402D;
+  --color-masters: #006747;
+  --color-gold: #E8C15A;
+  --color-gold-bright: #F4D67E;
+  --color-emerald: #10B981;
+  --color-emerald-bright: #4ADE80;
+}
+
+@layer base {
+  html {
+    background-color: #082016;
+    color: #FAF8F2;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #082016;
+    background-image: radial-gradient(
+      ellipse 90% 520px at 50% 0%,
+      rgba(0, 118, 79, 0.38),
+      transparent 74%
+    );
+    background-repeat: no-repeat;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle dark scrollbar for horizontal tables and drawers */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06150E;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1C4D37;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

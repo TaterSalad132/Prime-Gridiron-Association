@@ -1,0 +1,297 @@
+{
+  "entities": {
+    "LeagueConfig": {
+      "title": "LeagueConfig",
+      "description": "Shared public configuration storing the saved Sleeper League ID for all visitors.",
+      "type": "object",
+      "properties": {
+        "sleeperLeagueId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9]*$",
+          "description": "Numeric Sleeper League ID (empty string if cleared)."
+        },
+        "leagueName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Cached league display name from Sleeper."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the commissioner who updated the configuration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": ["sleeperLeagueId", "updatedBy", "updatedAt"]
+    },
+    "SeasonHistory": {
+      "title": "SeasonHistory",
+      "description": "Public year-by-year PGA championship, last-place, and memorial tribute record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "number",
+          "description": "Season year (1990-2100)."
+        },
+        "champion": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "runnerUp": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lastPlace": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "regSeasonFirst": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isMemorialTribute": {
+          "type": "boolean"
+        },
+        "memorialTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "memorialMessage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "year",
+        "champion",
+        "runnerUp",
+        "lastPlace",
+        "regSeasonFirst",
+        "notes",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "BanterPost": {
+      "title": "BanterPost",
+      "description": "Public commissioner blog column for Weekly Banter.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "season": {
+          "type": "number"
+        },
+        "week": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "readTime": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "content": {
+          "type": "array",
+          "description": "Up to 40 article paragraphs."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "coverAlt": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "season",
+        "week",
+        "title",
+        "date",
+        "author",
+        "readTime",
+        "excerpt",
+        "content",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RuleProposal": {
+      "title": "RuleProposal",
+      "description": "Shared offseason rule change recommendation or Owners Meeting ballot item. Contains no PII (only display franchise label and auth UID).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "season": {
+          "type": "number",
+          "description": "Target season year (2024-2100)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["proposal", "ballot"],
+          "description": "Whether this is a manager-submitted proposal or an official offseason ballot item."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "ballot", "passed", "failed", "tabled"]
+        },
+        "article": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Related Constitution article (e.g., Article IV: Rosters)."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "submittedByName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Public team/manager display name."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the submitter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "season",
+        "kind",
+        "status",
+        "article",
+        "title",
+        "summary",
+        "rationale",
+        "submittedByName",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProposalVote": {
+      "title": "ProposalVote",
+      "description": "Single franchise vote cast by a verified user on an offseason ballot item. Document ID equals voterUid to prevent double voting.",
+      "type": "object",
+      "properties": {
+        "voterUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "voterName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Public franchise/manager display name."
+        },
+        "choice": {
+          "type": "string",
+          "enum": ["yes", "no", "abstain"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["voterUid", "voterName", "choice", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/LeagueConfig" },
+      "description": "Publicly readable league configuration (e.g., /config/league stores the shared Sleeper League ID). Commissioner-only writes."
+    },
+    "/history/{seasonId}": {
+      "schema": { "$ref": "#/entities/SeasonHistory" },
+      "description": "Publicly readable year-by-year league archive. Commissioner-only writes."
+    },
+    "/banter/{postId}": {
+      "schema": { "$ref": "#/entities/BanterPost" },
+      "description": "Publicly readable Weekly Banter blog posts. Commissioner-only writes."
+    },
+    "/proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/RuleProposal" },
+      "description": "Publicly readable offseason rule change proposals and Owners Meeting ballot items. Verified signed-in managers may submit proposals; commissioner manages ballot promotion and final statuses."
+    },
+    "/proposals/{proposalId}/votes/{voterUid}": {
+      "schema": { "$ref": "#/entities/ProposalVote" },
+      "description": "Publicly readable non-PII ballot votes keyed by voterUid so each verified user gets one vote per ballot item."
+    }
+  }
+}

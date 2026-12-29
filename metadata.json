@@ -1,0 +1,6 @@
+{
+  "name": "Professional Gridiron Association (The PGA)",
+  "description": "Public dark-mode fantasy football league hub for The PGA with live Sleeper standings, weekly matchups, Trophy Room history, and commissioner banter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
