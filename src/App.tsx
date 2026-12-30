@@ -167,7 +167,11 @@ function parseLocationHash(): ParsedRoute {
       const hs: HistorySection =
         subLower === 'lounge' || subLower === 'hof' || subLower === 'legends'
           ? 'lounge'
-          : 'trophies';
+          : subLower === 'h2h' || subLower === 'head-to-head' || subLower === 'matchups'
+            ? 'h2h'
+            : subLower === 'drafts' || subLower === 'draft'
+              ? 'drafts'
+              : 'trophies';
       return { tab: 'history', historySection: hs, zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
     if (key === 'lounge' || key === 'hof') {
@@ -210,7 +214,10 @@ function formatRouteHash(
   historySection: HistorySection = 'trophies'
 ): string {
   if (tab === 'history') {
-    return historySection === 'lounge' ? '#history/lounge' : '#history';
+    if (historySection === 'lounge') return '#history/lounge';
+    if (historySection === 'h2h') return '#history/h2h';
+    if (historySection === 'drafts') return '#history/drafts';
+    return '#history';
   }
   if (tab === 'zcn') {
     if (zcnSection === 'chad') return '#zcn/chad';
@@ -682,6 +689,7 @@ export default function App() {
           <HistoryView
             section={historySection}
             onChangeSection={handleChangeHistorySection}
+            leagueId={savedLeagueId || DEFAULT_SLEEPER_LEAGUE_ID}
             historyRows={historyRows}
             records={DEFAULT_RECORDS}
             onSaveRow={handleSaveHistoryRow}
@@ -792,9 +800,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="hover:text-[#EBC96E] transition-colors cursor-pointer"
+              className={`transition-colors cursor-pointer ${
+                isCommissioner
+                  ? 'text-[#34D399] hover:text-[#FAF8F2]'
+                  : 'hover:text-[#EBC96E]'
+              }`}
             >
-              League Settings
+              {isCommissioner
+                ? 'Admin · Settings'
+                : authUser
+                  ? 'League Settings'
+                  : 'Admin Login'}
             </button>
           </div>
         </div>

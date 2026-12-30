@@ -86,7 +86,13 @@ export function SettingsModal({
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.');
+      const message =
+        err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
+      setError(
+        message.includes('popup-closed-by-user')
+          ? 'Sign-in popup was closed before finishing.'
+          : message
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -133,10 +139,10 @@ export function SettingsModal({
               id="sleeper-settings-title"
               className="font-display text-2xl font-bold tracking-tight text-white"
             >
-              Sleeper League Settings
+              Admin &amp; League Settings
             </h2>
             <p className="text-xs text-[#94A3B8] mt-0.5">
-              Connect the public Sleeper API for live standings, avatars, and matchups.
+              Sign in as Commissioner or Admin to manage rule changes, ballots, history, and Sleeper sync.
             </p>
           </div>
           <button
@@ -161,15 +167,17 @@ export function SettingsModal({
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">
                   {isCommissioner
-                    ? 'Commissioner / Admin Signed In'
+                    ? `Admin Signed In (${userEmail})`
                     : userEmail
                       ? `Signed in (${userEmail})`
-                      : 'Cloud Save (Optional for Visitors)'}
+                      : 'Commissioner & Admin Login'}
                 </p>
                 <p className="text-[11px] text-[#94A3B8] mt-0.5 leading-snug">
                   {isCommissioner
-                    ? 'Saving updates Firestore permanently for everyone with the link.'
-                    : 'Sign in with a Commissioner or League Admin Google account to save changes for all visitors.'}
+                    ? 'You can manage offseason rule changes, ballot votes, history records, ZCN columns, and Sleeper settings for everyone.'
+                    : userEmail
+                      ? 'This account can submit proposals and vote, but does not have Commissioner/Admin edit access.'
+                      : 'Sign in with an authorized Commissioner or League Admin Google account to unlock rule-change and league controls.'}
                 </p>
               </div>
             </div>
@@ -192,7 +200,7 @@ export function SettingsModal({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#06150E] bg-[#EBC96E] hover:bg-[#D4A843] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                {authLoading ? 'Signing in...' : 'Sign In'}
+                {authLoading ? 'Signing in...' : 'Sign in with Google'}
               </button>
             )}
           </div>

@@ -326,9 +326,15 @@ export function OffseasonProposalsView({
             Owners Meeting · Article X
             <span className="mx-2 text-[#6E927E]" aria-hidden="true">·</span>
             Universal League Board
+            {isCommissioner && (
+              <>
+                <span className="mx-2 text-[#6E927E]" aria-hidden="true">·</span>
+                <span className="text-[#4ADE80]">Admin Mode Active</span>
+              </>
+            )}
           </p>
           <p className="text-sm text-[#C8DBD0] max-w-2xl leading-relaxed">
-            Anyone can view proposed changes and live ballot tallies. Sign in with Google to submit a rule change or cast your vote (at least 6 votes cast · majority passes · tie fails).
+            Anyone can view proposed changes and live ballot tallies. Sign in with Google to submit a rule change or cast your vote (at least 6 votes cast · majority passes · tie fails). Commissioners &amp; admins sign in here too to manage ballots and rule changes.
           </p>
         </div>
 

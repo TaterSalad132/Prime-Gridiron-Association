@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Award, Pencil, Plus, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Award, Pencil, Plus, RotateCcw, Search, Shield, Trophy, X } from 'lucide-react';
 import { THE_VAULT_QUOTE } from '../data/legends';
 import {
   NATHAN_GREEN_JACKET_AVATAR,
@@ -8,19 +8,29 @@ import {
 } from '../data/managers';
 import {
   ALL_TIME_YEARS,
+  DEFAULT_SLEEPER_LEAGUE_ID,
   NICOLETTA_MEMORIAL_IMAGE,
   OFFICIAL_LEADERBOARDS,
   OFFICIAL_WIN_LIST,
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
-import type { LeagueRecord, RecordLeaderboard, SeasonHistoryRow } from '../types';
+import { fetchSleeperHistoryBundle } from '../services/sleeperHistory';
+import type {
+  LeagueRecord,
+  RecordLeaderboard,
+  SeasonHistoryRow,
+  SleeperHistoryBundle,
+} from '../types';
+import { DraftHistoryView } from './DraftHistoryView';
+import { HeadToHeadView } from './HeadToHeadView';
 import { LegendsLoungeView } from './LegendsLoungeView';
 
-export type HistorySection = 'trophies' | 'lounge';
+export type HistorySection = 'trophies' | 'lounge' | 'h2h' | 'drafts';
 
 interface HistoryViewProps {
   section: HistorySection;
   onChangeSection: (section: HistorySection) => void;
+  leagueId?: string | null;
   historyRows: SeasonHistoryRow[];
   records: LeagueRecord[];
   onSaveRow: (row: SeasonHistoryRow) => void;
@@ -48,6 +58,7 @@ function getLeaderboardAccent(accent: RecordLeaderboard['accent']) {
 export function HistoryView({
   section,
   onChangeSection,
+  leagueId,
   historyRows,
   records,
   onSaveRow,
@@ -61,6 +72,38 @@ export function HistoryView({
   const [editingRow, setEditingRow] = useState<SeasonHistoryRow | null>(null);
   const [cupImgFailed, setCupImgFailed] = useState(false);
   const [nicImgFailed, setNicImgFailed] = useState(false);
+
+  const [sleeperBundle, setSleeperBundle] = useState<SleeperHistoryBundle | null>(null);
+  const [bundleLoading, setBundleLoading] = useState(false);
+  const [bundleError, setBundleError] = useState<string | null>(null);
+
+  const activeLeagueId = leagueId || DEFAULT_SLEEPER_LEAGUE_ID;
+
+  const loadSleeperBundle = useCallback(
+    async (force = false) => {
+      setBundleLoading(true);
+      setBundleError(null);
+      try {
+        const data = await fetchSleeperHistoryBundle(activeLeagueId, force);
+        setSleeperBundle(data);
+      } catch (err) {
+        setBundleError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load historical data from Sleeper right now.'
+        );
+      } finally {
+        setBundleLoading(false);
+      }
+    },
+    [activeLeagueId]
+  );
+
+  useEffect(() => {
+    if ((section === 'h2h' || section === 'drafts') && !sleeperBundle && !bundleLoading) {
+      void loadSleeperBundle(false);
+    }
+  }, [section, sleeperBundle, bundleLoading, loadSleeperBundle]);
 
   const sortedHistory = useMemo(
     () => [...historyRows].sort((a, b) => b.year - a.year),
@@ -153,7 +196,13 @@ export function HistoryView({
               Through Week 16 of &apos;26
             </p>
             <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white leading-none">
-              {section === 'lounge' ? 'Legends Lounge' : 'History & Trophies'}
+              {section === 'lounge'
+                ? 'Legends Lounge'
+                : section === 'h2h'
+                  ? 'Head-to-Head Records'
+                  : section === 'drafts'
+                    ? 'Draft History'
+                    : 'History & Trophies'}
             </h1>
           </div>
 
@@ -161,34 +210,33 @@ export function HistoryView({
             <div
               role="tablist"
               aria-label="History sections"
-              className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0E2F21] border border-white/[0.08]"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#0E2F21] border border-white/[0.08]"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={section === 'trophies'}
-                onClick={() => onChangeSection('trophies')}
-                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  section === 'trophies'
-                    ? 'bg-[#17402E] text-[#FAF8F2] shadow-sm'
-                    : 'text-[#9CB8A8] hover:text-white'
-                }`}
-              >
-                Trophies &amp; Vault
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={section === 'lounge'}
-                onClick={() => onChangeSection('lounge')}
-                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  section === 'lounge'
-                    ? 'bg-[#17402E] text-[#F3D37A] shadow-sm'
-                    : 'text-[#9CB8A8] hover:text-white'
-                }`}
-              >
-                Legends Lounge
-              </button>
+              {(
+                [
+                  { id: 'trophies', label: 'Trophies & Vault' },
+                  { id: 'lounge', label: 'Legends Lounge' },
+                  { id: 'h2h', label: 'Head-to-Head' },
+                  { id: 'drafts', label: 'Draft History' },
+                ] as { id: HistorySection; label: string }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={section === tab.id}
+                  onClick={() => onChangeSection(tab.id)}
+                  className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    section === tab.id
+                      ? tab.id === 'lounge'
+                        ? 'bg-[#17402E] text-[#F3D37A] shadow-sm'
+                        : 'bg-[#17402E] text-[#FAF8F2] shadow-sm'
+                      : 'text-[#9CB8A8] hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {section === 'trophies' && (
@@ -210,169 +258,222 @@ export function HistoryView({
           historyRows={historyRows}
           onOpenManagerProfile={(row) => onOpenManager(buildProfileFromWinList(row))}
         />
+      ) : section === 'h2h' ? (
+        <HeadToHeadView
+          bundle={sleeperBundle}
+          loading={bundleLoading}
+          error={bundleError}
+          onRefresh={() => void loadSleeperBundle(true)}
+        />
+      ) : section === 'drafts' ? (
+        <DraftHistoryView
+          bundle={sleeperBundle}
+          loading={bundleLoading}
+          error={bundleError}
+          onRefresh={() => void loadSleeperBundle(true)}
+        />
       ) : (
         <>
 
-      {/* Trophy Room Showcase */}
+      {/* Trophy Room Display Shelf */}
       <section aria-labelledby="trophy-room-heading" className="space-y-5">
-        <div>
-          <h2
-            id="trophy-room-heading"
-            className="font-display text-3xl font-bold tracking-tight text-white"
-          >
-            Trophy Room
-          </h2>
-          <p className="text-sm text-[#94A3B8] mt-1">
-            The highest honor and the heaviest burden in the Professional Gridiron Association.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-[#E8C15A] tracking-wide mb-1">
+              Permanent League Showcase
+            </p>
+            <h2
+              id="trophy-room-heading"
+              className="font-display text-3xl font-bold tracking-tight text-white"
+            >
+              Trophy Case
+            </h2>
+            <p className="text-sm text-[#94A3B8] mt-1">
+              The highest honor and the heaviest burden in the Professional Gridiron Association.
+            </p>
+          </div>
+          <span className="text-xs font-mono text-[#9CB8A8] tabular-nums">
+            {presidentsCupWinners.length} Titles Engraved
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-          {/* The Presidents Cup */}
-          <article className="flex flex-col rounded-xl overflow-hidden bg-[#0D261B] border border-[#10B981]/30">
-            <div className="relative h-[340px] sm:h-[380px] w-full flex items-center justify-center p-6 sm:p-8 bg-[radial-gradient(ellipse_at_center,_rgba(16,185,129,0.22)_0%,_rgba(12,20,19,0.96)_62%,_rgba(11,15,20,1)_100%)] border-b border-white/[0.08]">
-              {!cupImgFailed ? (
-                <img
-                  src={PRESIDENTS_CUP_IMAGE}
-                  alt="The Presidents Cup green championship trophy for the Professional Gridiron Association"
-                  referrerPolicy="no-referrer"
-                  onError={() => setCupImgFailed(true)}
-                  className="max-h-full max-w-full w-auto h-auto object-contain drop-shadow-[0_18px_32px_rgba(0,0,0,0.65)]"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-[#34D399]">
-                  <Trophy className="w-16 h-16 stroke-[1.5]" />
-                  <span className="font-display text-xl mt-3 tracking-wide">
+        {/* Clean architectural display shelf wrapping both signature trophies */}
+        <div className="rounded-2xl overflow-hidden border border-[#D4A843]/35 bg-[#082016] shadow-[0_24px_50px_rgba(0,0,0,0.45)]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#D4A843]/20">
+            {/* Case Bay 1: The Presidents Cup */}
+            <article className="flex flex-col">
+              <div className="relative h-[300px] sm:h-[340px] w-full flex items-center justify-center p-6 sm:p-8 bg-[radial-gradient(ellipse_at_top,_rgba(232,193,90,0.16)_0%,_rgba(10,36,24,0.96)_58%,_rgba(6,21,14,1)_100%)]">
+                {!cupImgFailed ? (
+                  <img
+                    src={PRESIDENTS_CUP_IMAGE}
+                    alt="The Presidents Cup green championship trophy for the Professional Gridiron Association"
+                    referrerPolicy="no-referrer"
+                    onError={() => setCupImgFailed(true)}
+                    className="max-h-full max-w-full w-auto h-auto object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.72)]"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#34D399]">
+                    <Trophy className="w-16 h-16 stroke-[1.5]" />
+                    <span className="font-display text-xl mt-3 tracking-wide">
+                      The Presidents Cup
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Clean walnut/brass shelf plank directly under the trophy */}
+              <div
+                aria-hidden="true"
+                className="h-3.5 w-full bg-gradient-to-b from-[#6B4A26] via-[#432D17] to-[#211509] border-y border-[#E8C15A]/40"
+              />
+
+              <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5 bg-[#0D261B]">
+                <div>
+                  <p className="text-xs font-medium text-[#34D399]">
+                    Championship Hardware
+                    <span className="mx-2 text-[#475569]" aria-hidden="true">·</span>
+                    <span className="text-[#EBC96E]">Green Jacket Classic</span>
+                  </p>
+                  <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
                     The Presidents Cup
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-              <div>
-                <p className="text-xs font-medium text-[#34D399]">
-                  Championship Trophy
-                  <span className="mx-2 text-[#475569]" aria-hidden="true">·</span>
-                  <span className="text-[#EBC96E]">Green Jacket Classic</span>
-                </p>
-                <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
-                  The Presidents Cup
-                </h3>
-                <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2.5">
-                  Awarded annually to the winner of the{' '}
-                  <span className="text-white font-medium">Green Jacket Classic</span>, the PGA championship game crowning the league&apos;s best manager since 2012.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3.5 rounded-lg bg-[#082016] border border-[#D4A843]/25 p-3">
-                <img
-                  src={NATHAN_GREEN_JACKET_AVATAR}
-                  alt="Nathan Crowther wearing the Green Jacket"
-                  referrerPolicy="no-referrer"
-                  className="w-12 h-12 rounded-lg object-cover object-top bg-[#05091E] border border-[#D4A843]/40 shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-[#E8C15A]">
-                    Defending Champion · Wearing the Green Jacket
-                  </p>
-                  <p className="text-sm font-semibold text-[#FAF8F2] truncate">
-                    Riot (Nathan Crowther) · 2025
+                  </h3>
+                  <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2">
+                    Awarded annually to the winner of the{' '}
+                    <span className="text-white font-medium">Green Jacket Classic</span>, the PGA championship game since 2012.
                   </p>
                 </div>
-              </div>
 
-              <div className="border-t border-white/[0.08] pt-4">
-                <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-3">
-                  <span className="font-medium text-[#ECF3EE]">Past Champions</span>
-                  <span className="font-mono tabular-nums">
-                    {presidentsCupWinners.length} Engraved
-                  </span>
+                <div className="flex items-center gap-3.5 rounded-lg bg-[#082016] border border-[#D4A843]/30 p-3">
+                  <img
+                    src={NATHAN_GREEN_JACKET_AVATAR}
+                    alt="Nathan Crowther wearing the Green Jacket"
+                    referrerPolicy="no-referrer"
+                    className="w-12 h-12 rounded-lg object-cover object-top bg-[#05091E] border border-[#D4A843]/45 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-[#E8C15A]">
+                      Defending Champion · Wearing the Green Jacket
+                    </p>
+                    <p className="text-sm font-semibold text-[#FAF8F2] truncate">
+                      Riot (Nathan Crowther) · 2025
+                    </p>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 max-h-[210px] overflow-y-auto pr-1">
-                  {presidentsCupWinners.map((row) => (
-                    <div
-                      key={row.id}
-                      className="flex items-baseline justify-between gap-2 text-xs py-1 border-b border-white/[0.05]"
-                    >
-                      <span className="text-[#ECF3EE] font-medium truncate">
-                        {row.champion}
-                      </span>
-                      <span className="font-mono tabular-nums text-[#EBC96E] shrink-0">
-                        {row.year}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </article>
 
-          {/* The Nicoletta Memorial */}
-          <article className="flex flex-col rounded-xl overflow-hidden bg-[#0D261B] border border-[#F472B6]/25">
-            <div className="relative h-[340px] sm:h-[380px] w-full flex items-center justify-center p-4 sm:p-5 bg-[#FFE2FB] border-b border-white/[0.08]">
-              {!nicImgFailed ? (
-                <img
-                  src={NICOLETTA_MEMORIAL_IMAGE}
-                  alt="The Nicoletta Memorial pink last-place fantasy football trophy"
-                  referrerPolicy="no-referrer"
-                  onError={() => setNicImgFailed(true)}
-                  className="max-h-full max-w-full w-auto h-auto object-contain"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-[#BE185D]">
-                  <Trophy className="w-16 h-16 stroke-[1.5]" />
-                  <span className="font-display text-xl mt-3 tracking-wide">
-                    The Nicoletta Memorial
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-              <div>
-                <p className="text-xs font-medium text-[#F472B6]">
-                  Last-Place Trophy
-                </p>
-                <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
-                  The Nicoletta Memorial
-                </h3>
-                <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2.5">
-                  Presented each winter to the club finishing at the bottom of the league table. Held in bright pink infamy for twelve long months before next August&apos;s draft room.
-                </p>
-              </div>
-
-              <div className="border-t border-white/[0.08] pt-4">
-                <div className="flex items-center justify-between text-xs text-[#94A3B8] mb-3">
-                  <span className="font-medium text-[#ECF3EE]">Past Recipients</span>
-                  <span className="font-mono tabular-nums">
-                    {nicolettaRecipients.length} Recorded
-                  </span>
-                </div>
-                {nicolettaRecipients.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 max-h-[210px] overflow-y-auto pr-1">
-                    {nicolettaRecipients.map((row) => (
+                {/* Engraved brass champion plaques */}
+                <div className="border-t border-white/[0.08] pt-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                    <span className="font-medium text-[#ECF3EE]">Engraved Plaques</span>
+                    <span className="font-mono tabular-nums text-[#EBC96E]">
+                      {presidentsCupWinners.length} Engraved
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[210px] overflow-y-auto pr-1">
+                    {presidentsCupWinners.map((row) => (
                       <div
                         key={row.id}
-                        className="flex items-baseline justify-between gap-2 text-xs py-1 border-b border-white/[0.05]"
+                        className="rounded-md bg-gradient-to-b from-[#2A1E10] to-[#171008] border border-[#D4A843]/45 px-2.5 py-2 text-center"
                       >
-                        <span className="text-[#CBD5E1] truncate">
-                          {row.lastPlace}
-                        </span>
-                        <span className="font-mono tabular-nums text-[#F472B6] shrink-0">
+                        <p className="font-mono text-[10px] font-bold text-[#F3D37A] tabular-nums">
                           {row.year}
-                        </span>
+                        </p>
+                        <p className="text-[11px] font-semibold text-[#FAF8F2] truncate mt-0.5">
+                          {row.champion}
+                        </p>
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            </article>
+
+            {/* Case Bay 2: The Nicoletta Memorial */}
+            <article className="flex flex-col">
+              <div className="relative h-[300px] sm:h-[340px] w-full flex items-center justify-center p-5 sm:p-6 bg-[#FFE2FB]">
+                {!nicImgFailed ? (
+                  <img
+                    src={NICOLETTA_MEMORIAL_IMAGE}
+                    alt="The Nicoletta Memorial pink last-place fantasy football trophy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setNicImgFailed(true)}
+                    className="max-h-full max-w-full w-auto h-auto object-contain drop-shadow-[0_14px_22px_rgba(131,24,67,0.28)]"
+                  />
                 ) : (
-                  <p className="text-xs text-[#94A3B8] leading-relaxed py-2">
-                    Edit any season row in the Year-by-Year History table below to engrave past Nicoletta Memorial recipients.
-                  </p>
+                  <div className="w-full h-full flex flex-col items-center justify-center text-[#BE185D]">
+                    <Trophy className="w-16 h-16 stroke-[1.5]" />
+                    <span className="font-display text-xl mt-3 tracking-wide">
+                      The Nicoletta Memorial
+                    </span>
+                  </div>
                 )}
               </div>
+
+              {/* Clean walnut/brass shelf plank directly under the trophy */}
+              <div
+                aria-hidden="true"
+                className="h-3.5 w-full bg-gradient-to-b from-[#6B4A26] via-[#432D17] to-[#211509] border-y border-[#E8C15A]/40"
+              />
+
+              <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5 bg-[#0D261B]">
+                <div>
+                  <p className="text-xs font-medium text-[#F472B6]">
+                    Last-Place Hardware
+                  </p>
+                  <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
+                    The Nicoletta Memorial
+                  </h3>
+                  <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2">
+                    Presented each winter to the club finishing at the bottom of the league table. Held in bright pink infamy for twelve long months before next August&apos;s draft room.
+                  </p>
+                </div>
+
+                {/* Engraved blush plaques */}
+                <div className="border-t border-white/[0.08] pt-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+                    <span className="font-medium text-[#ECF3EE]">Engraved Plaques</span>
+                    <span className="font-mono tabular-nums text-[#F472B6]">
+                      {nicolettaRecipients.length} Recorded
+                    </span>
+                  </div>
+                  {nicolettaRecipients.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[210px] overflow-y-auto pr-1">
+                      {nicolettaRecipients.map((row) => (
+                        <div
+                          key={row.id}
+                          className="rounded-md bg-gradient-to-b from-[#3B122A] to-[#220918] border border-[#F472B6]/45 px-2.5 py-2 text-center"
+                        >
+                          <p className="font-mono text-[10px] font-bold text-[#F9A8D4] tabular-nums">
+                            {row.year}
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#FCE7F3] truncate mt-0.5">
+                            {row.lastPlace}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#94A3B8] leading-relaxed py-2">
+                      Edit any season row in the Year-by-Year History table below to engrave past Nicoletta Memorial recipients.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </article>
+          </div>
+
+          {/* Lower Display Shelf Reserved for Offseason Rivalry Trophies */}
+          <div className="bg-[#0A1E15] border-t border-[#D4A843]/25 px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2.5 text-[#C8DBD0]">
+              <Shield className="w-4 h-4 text-[#E8C15A] shrink-0" aria-hidden="true" />
+              <span>
+                <span className="font-semibold text-[#F3D37A]">Rivalry Shelf:</span>{' '}
+                Space reserved for official rivalry matchup trophies once the offseason report arrives.
+              </span>
             </div>
-          </article>
+            <span className="font-mono text-[11px] text-[#9CB8A8] whitespace-nowrap">
+              Coming Offseason
+            </span>
+          </div>
         </div>
       </section>
 

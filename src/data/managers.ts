@@ -154,6 +154,7 @@ const SLEEPER_ID_TO_MANAGER_ID: Record<string, string> = {
   '1259637337785106432': 'brian-glover',
   '1322202864356970496': 'jaron-oneal',
   '1358974410337325056': 'sierra-mauller',
+  '934322010329649152': 'sierra-mauller',
 };
 
 const MANAGER_AVATAR_ALIASES: { managerId: string; match: string[]; avatar: string }[] = [

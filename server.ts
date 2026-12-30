@@ -945,6 +945,8 @@ async function createServer() {
       server: {
         middlewareMode: true,
         host: '0.0.0.0',
+        hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });

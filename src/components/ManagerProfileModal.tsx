@@ -1,11 +1,27 @@
 import { useEffect, useMemo } from 'react';
-import { Award, Trophy, X } from 'lucide-react';
+import {
+  Award,
+  Flame,
+  Shield,
+  Skull,
+  Star,
+  Target,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react';
+import {
+  computeManagerMedals,
+  type AchievementMedal,
+  type MedalTone,
+} from '../data/achievements';
 import {
   NATHAN_GREEN_JACKET_AVATAR,
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
   ALL_TIME_YEARS,
+  NICOLETTA_MEMORIAL_IMAGE,
   OFFICIAL_WIN_LIST,
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
@@ -48,6 +64,50 @@ function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+function MedalIcon({ icon, className }: { icon: AchievementMedal['icon']; className: string }) {
+  switch (icon) {
+    case 'award':
+      return <Award className={className} aria-hidden="true" />;
+    case 'trophy':
+      return <Trophy className={className} aria-hidden="true" />;
+    case 'flame':
+      return <Flame className={className} aria-hidden="true" />;
+    case 'shield':
+      return <Shield className={className} aria-hidden="true" />;
+    case 'star':
+      return <Star className={className} aria-hidden="true" />;
+    case 'zap':
+      return <Zap className={className} aria-hidden="true" />;
+    case 'skull':
+      return <Skull className={className} aria-hidden="true" />;
+    case 'target':
+      return <Target className={className} aria-hidden="true" />;
+  }
+}
+
+const MEDAL_STYLES: Record<MedalTone, { border: string; icon: string; title: string }> = {
+  gold: {
+    border: 'border-[#D4A843]/40 bg-[#D4A843]/[0.08]',
+    icon: 'text-[#F3D37A]',
+    title: 'text-[#FDE68A]',
+  },
+  emerald: {
+    border: 'border-[#10B981]/35 bg-[#10B981]/[0.08]',
+    icon: 'text-[#34D399]',
+    title: 'text-[#A7F3D0]',
+  },
+  blue: {
+    border: 'border-[#3B82F6]/35 bg-[#3B82F6]/[0.08]',
+    icon: 'text-[#60A5FA]',
+    title: 'text-[#BFDBFE]',
+  },
+  pink: {
+    border: 'border-[#F472B6]/35 bg-[#F472B6]/[0.08]',
+    icon: 'text-[#F472B6]',
+    title: 'text-[#FBCFE8]',
+  },
+};
 
 export function ManagerProfileModal({
   manager,
@@ -110,6 +170,18 @@ export function ManagerProfileModal({
       ...winListRow.seasons[yr],
     }));
   }, [winListRow]);
+
+  const medals = useMemo(() => {
+    if (!manager) return [];
+    return computeManagerMedals(
+      manager.name,
+      winListRow,
+      historyRows,
+      championships.length,
+      regSeasonChamps.length,
+      lastPlaces.length
+    );
+  }, [manager, winListRow, historyRows, championships.length, regSeasonChamps.length, lastPlaces.length]);
 
   if (!manager) return null;
 
@@ -231,23 +303,115 @@ export function ManagerProfileModal({
             </div>
           )}
 
-          {/* Championship Trophies Row (if any) */}
-          {championships.length > 0 && (
-            <div className="flex flex-wrap items-center gap-4 rounded-xl bg-[#0E2F21] border border-[#D4A843]/25 px-4 py-3.5">
-              {championships.map((c) => (
-                <div key={c.year} className="flex items-center gap-2">
-                  <img
-                    src={PRESIDENTS_CUP_IMAGE}
-                    alt={`${c.year} Presidents Cup`}
-                    referrerPolicy="no-referrer"
-                    className="w-8 h-9 object-contain shrink-0"
-                  />
-                  <span className="font-mono text-sm font-bold text-[#F3D37A] tabular-nums">
-                    {c.year}
-                  </span>
-                </div>
-              ))}
+          {/* Personal Trophy Shelf */}
+          <section className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-display text-2xl font-bold text-[#FAF8F2]">
+                Personal Trophy Shelf
+              </h3>
+              <span className="text-[11px] font-mono text-[#9CB8A8] tabular-nums">
+                {championships.length + lastPlaces.length + regSeasonChamps.length}{' '}
+                {championships.length + lastPlaces.length + regSeasonChamps.length === 1
+                  ? 'Honor'
+                  : 'Honors'}
+              </span>
             </div>
+
+            <div className="rounded-xl bg-[radial-gradient(ellipse_at_top,_rgba(232,193,90,0.09)_0%,_rgba(9,29,20,0.98)_70%)] border border-[#D4A843]/30 overflow-hidden">
+              {championships.length === 0 &&
+              lastPlaces.length === 0 &&
+              regSeasonChamps.length === 0 ? (
+                <div className="px-5 py-7 text-center text-xs text-[#9CB8A8]">
+                  Shelf is polished and waiting for its first PGA hardware.
+                </div>
+              ) : (
+                <div className="px-5 pt-5 pb-3 flex flex-wrap items-end justify-center sm:justify-start gap-5 sm:gap-6 min-h-[118px]">
+                  {championships.map((c) => (
+                    <div key={`cup-${c.year}`} className="flex flex-col items-center gap-1.5 w-16">
+                      <img
+                        src={PRESIDENTS_CUP_IMAGE}
+                        alt={`${c.year} Presidents Cup`}
+                        referrerPolicy="no-referrer"
+                        className="w-12 h-14 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]"
+                      />
+                      <span className="px-2 py-0.5 rounded-sm bg-[#2A1E10] border border-[#D4A843]/55 font-mono text-[10px] font-bold text-[#FDE68A] tabular-nums leading-tight">
+                        {c.year}
+                      </span>
+                    </div>
+                  ))}
+
+                  {lastPlaces.map((l) => (
+                    <div key={`nic-${l.year}`} className="flex flex-col items-center gap-1.5 w-16">
+                      <div className="w-12 h-14 rounded-lg bg-[#FFE2FB] p-1 flex items-center justify-center shadow-[0_6px_12px_rgba(0,0,0,0.45)] border border-[#F472B6]/45">
+                        <img
+                          src={NICOLETTA_MEMORIAL_IMAGE}
+                          alt={`${l.year} Nicoletta Memorial`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <span className="px-2 py-0.5 rounded-sm bg-[#3B122A] border border-[#F472B6]/55 font-mono text-[10px] font-bold text-[#FBCFE8] tabular-nums leading-tight">
+                        {l.year}
+                      </span>
+                    </div>
+                  ))}
+
+                  {regSeasonChamps.map((rs) => (
+                    <div key={`rs-${rs.year}`} className="flex flex-col items-center gap-1.5 w-16">
+                      <div className="w-11 h-12 rounded-md bg-gradient-to-b from-[#17402E] to-[#0A2016] border border-[#E8C15A]/45 flex flex-col items-center justify-center shadow-[0_6px_12px_rgba(0,0,0,0.45)]">
+                        <span className="font-display text-lg font-bold text-[#F3D37A] leading-none">
+                          #1
+                        </span>
+                        <span className="text-[8px] uppercase tracking-wider text-[#C8DBD0] mt-0.5">
+                          Seed
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-sm bg-[#10291D] border border-[#34D399]/40 font-mono text-[10px] font-semibold text-[#A7F3D0] tabular-nums leading-tight">
+                        {rs.year}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Clean walnut/brass shelf plank */}
+              <div
+                aria-hidden="true"
+                className="h-3 w-full bg-gradient-to-b from-[#6B4A26] via-[#432D17] to-[#24180B] border-t border-[#E8C15A]/35"
+              />
+            </div>
+          </section>
+
+          {/* Achievement Medals / Milestone Badges */}
+          {medals.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="font-display text-xl font-bold text-[#FAF8F2]">
+                Achievement Medals
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {medals.map((medal) => {
+                  const style = MEDAL_STYLES[medal.tone];
+                  return (
+                    <div
+                      key={medal.id}
+                      className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-3 ${style.border}`}
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-[#06150E]/70 border border-white/10 flex items-center justify-center shrink-0">
+                        <MedalIcon icon={medal.icon} className={`w-4 h-4 ${style.icon}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-semibold truncate ${style.title}`}>
+                          {medal.title}
+                        </p>
+                        <p className="text-[11px] text-[#B7CEC0] truncate">
+                          {medal.detail}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           )}
 
           {/* League History & Accomplishments */}

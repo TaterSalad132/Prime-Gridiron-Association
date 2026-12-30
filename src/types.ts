@@ -234,3 +234,60 @@ export interface RuleProposal {
   votes: ProposalVote[];
 }
 
+export interface SleeperHeadToHeadCell {
+  wins: number;
+  losses: number;
+  ties: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  streak: string;
+  lastResult?: 'W' | 'L' | 'T';
+  lastScore?: string;
+}
+
+export interface SleeperHeadToHeadOwner {
+  ownerId: string;
+  name: string;
+  teamName: string;
+  avatarUrl: string | null;
+  isActive: boolean;
+  totalWins: number;
+  totalLosses: number;
+  totalTies: number;
+  totalPointsFor: number;
+  totalPointsAgainst: number;
+  versus: Record<string, SleeperHeadToHeadCell>;
+}
+
+export interface SleeperDraftPickView {
+  pickNo: number;
+  round: number;
+  draftSlot: number;
+  playerId: string;
+  playerName: string;
+  position: string;
+  nflTeam: string;
+  ownerId: string;
+  ownerName: string;
+  teamName: string;
+  isKeeper: boolean;
+}
+
+export interface SleeperDraftArchive {
+  draftId: string;
+  season: number;
+  type: string;
+  rounds: number;
+  status: string;
+  label: string;
+  isStartup: boolean;
+  picks: SleeperDraftPickView[];
+}
+
+export interface SleeperHistoryBundle {
+  seasons: number[];
+  gamesCount: number;
+  owners: SleeperHeadToHeadOwner[];
+  drafts: SleeperDraftArchive[];
+  loadedAt: string;
+}

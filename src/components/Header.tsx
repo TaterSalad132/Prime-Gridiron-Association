@@ -78,6 +78,16 @@ export function Header({
           active: activeTab === 'history' && historySection === 'lounge',
           onSelect: () => onOpenHistory('lounge'),
         },
+        {
+          label: 'Head-to-Head',
+          active: activeTab === 'history' && historySection === 'h2h',
+          onSelect: () => onOpenHistory('h2h'),
+        },
+        {
+          label: 'Draft History',
+          active: activeTab === 'history' && historySection === 'drafts',
+          onSelect: () => onOpenHistory('drafts'),
+        },
       ],
     },
     {
