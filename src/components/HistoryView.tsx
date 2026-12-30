@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { Award, Pencil, Plus, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { THE_VAULT_QUOTE } from '../data/legends';
 import {
   NATHAN_GREEN_JACKET_AVATAR,
   buildProfileFromWinList,
@@ -13,8 +14,13 @@ import {
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
 import type { LeagueRecord, RecordLeaderboard, SeasonHistoryRow } from '../types';
+import { LegendsLoungeView } from './LegendsLoungeView';
+
+export type HistorySection = 'trophies' | 'lounge';
 
 interface HistoryViewProps {
+  section: HistorySection;
+  onChangeSection: (section: HistorySection) => void;
   historyRows: SeasonHistoryRow[];
   records: LeagueRecord[];
   onSaveRow: (row: SeasonHistoryRow) => void;
@@ -40,6 +46,8 @@ function getLeaderboardAccent(accent: RecordLeaderboard['accent']) {
 }
 
 export function HistoryView({
+  section,
+  onChangeSection,
   historyRows,
   records,
   onSaveRow,
@@ -132,31 +140,78 @@ export function HistoryView({
   };
 
   return (
-    <div className="space-y-12">
-      {/* Page Title */}
-      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-white/[0.08]">
-        <div>
-          <p className="text-xs font-medium text-[#EBC96E] mb-1.5">
-            Est. 2012
-            <span className="mx-2 text-[#64748B]" aria-hidden="true">·</span>
-            {OFFICIAL_WIN_LIST.length} All-Time Managers
-            <span className="mx-2 text-[#64748B]" aria-hidden="true">·</span>
-            Through Week 16 of &apos;26
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white leading-none">
-            History &amp; Trophies
-          </h1>
-        </div>
+    <div className="space-y-10">
+      {/* Page Title & Dedicated Section Switcher */}
+      <section className="flex flex-col gap-5 pb-5 border-b border-white/[0.08]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[#EBC96E] mb-1.5">
+              Est. 2012
+              <span className="mx-2 text-[#64748B]" aria-hidden="true">·</span>
+              {OFFICIAL_WIN_LIST.length} All-Time Managers
+              <span className="mx-2 text-[#64748B]" aria-hidden="true">·</span>
+              Through Week 16 of &apos;26
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white leading-none">
+              {section === 'lounge' ? 'Legends Lounge' : 'History & Trophies'}
+            </h1>
+          </div>
 
-        <button
-          type="button"
-          onClick={openNewSeason}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#06150E] bg-[#D4A843] hover:bg-[#EBC96E] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add Season
-        </button>
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div
+              role="tablist"
+              aria-label="History sections"
+              className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0E2F21] border border-white/[0.08]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'trophies'}
+                onClick={() => onChangeSection('trophies')}
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  section === 'trophies'
+                    ? 'bg-[#17402E] text-[#FAF8F2] shadow-sm'
+                    : 'text-[#9CB8A8] hover:text-white'
+                }`}
+              >
+                Trophies &amp; Vault
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === 'lounge'}
+                onClick={() => onChangeSection('lounge')}
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  section === 'lounge'
+                    ? 'bg-[#17402E] text-[#F3D37A] shadow-sm'
+                    : 'text-[#9CB8A8] hover:text-white'
+                }`}
+              >
+                Legends Lounge
+              </button>
+            </div>
+
+            {section === 'trophies' && (
+              <button
+                type="button"
+                onClick={openNewSeason}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#06150E] bg-[#D4A843] hover:bg-[#EBC96E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Add Season
+              </button>
+            )}
+          </div>
+        </div>
       </section>
+
+      {section === 'lounge' ? (
+        <LegendsLoungeView
+          historyRows={historyRows}
+          onOpenManagerProfile={(row) => onOpenManager(buildProfileFromWinList(row))}
+        />
+      ) : (
+        <>
 
       {/* Trophy Room Showcase */}
       <section aria-labelledby="trophy-room-heading" className="space-y-5">
@@ -321,17 +376,58 @@ export function HistoryView({
         </div>
       </section>
 
-      {/* All-Time Records Highlights */}
+      {/* Dedicated Entry Banner to Legends Lounge (Owner Hall of Fame) */}
+      <section>
+        <button
+          type="button"
+          onClick={() => {
+            onChangeSection('lounge');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="w-full group text-left rounded-2xl bg-[radial-gradient(ellipse_at_left,_rgba(232,193,90,0.12)_0%,_rgba(13,43,29,0.98)_65%)] border border-[#D4A843]/35 hover:border-[#F4D67E]/70 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-[#D4A843]/15 border border-[#D4A843]/35 flex items-center justify-center shrink-0">
+              <Award className="w-5 h-5 text-[#F3D37A]" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#E8C15A] tracking-wide">
+                PGA Owner Hall of Fame · Class of 2024
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#FAF8F2] leading-tight group-hover:text-[#F3D37A] transition-colors">
+                Enter the Legends Lounge
+              </h2>
+              <p className="text-xs sm:text-sm text-[#C8DBD0] mt-0.5">
+                Walk the bronze bust gallery by induction class, read full bios, and track lifetime HoF scores.
+              </p>
+            </div>
+          </div>
+          <span className="text-sm font-semibold text-[#F3D37A] group-hover:translate-x-0.5 transition-transform whitespace-nowrap shrink-0 self-start sm:self-center">
+            View Hall of Fame →
+          </span>
+        </button>
+      </section>
+
+      {/* The Vault (Official Record Room) */}
       <section aria-labelledby="records-heading" className="space-y-4">
-        <div>
-          <h2
-            id="records-heading"
-            className="font-display text-3xl font-bold tracking-tight text-white"
-          >
-            All-Time Records
-          </h2>
-          <p className="text-sm text-[#94A3B8] mt-1">
-            Official league benchmarks through Week 16 of 2026.
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-medium text-[#E8C15A] tracking-wide mb-1">
+              Official Record Room of The PGA
+            </p>
+            <h2
+              id="records-heading"
+              className="font-display text-3xl font-bold tracking-tight text-white"
+            >
+              The Vault
+            </h2>
+            <p className="text-sm text-[#94A3B8] mt-1">
+              Official league benchmarks through Week 16 of 2026.
+            </p>
+          </div>
+          <p className="text-xs sm:text-sm italic text-[#C8DBD0]">
+            &ldquo;{THE_VAULT_QUOTE}&rdquo;
+            <span className="not-italic text-[#E8C15A] ml-1.5">— Chad Blitz</span>
           </p>
         </div>
 
@@ -396,9 +492,11 @@ export function HistoryView({
                     <p className="text-sm font-semibold text-white truncate mt-0.5">
                       {board.hero.name}
                     </p>
-                    <p className="text-[11px] text-[#CBD5E1] mt-0.5">
-                      {board.hero.meta}
-                    </p>
+                    {board.hero.meta && (
+                      <p className="text-[11px] text-[#CBD5E1] mt-0.5">
+                        {board.hero.meta}
+                      </p>
+                    )}
                   </div>
                   <p className="font-mono text-2xl font-bold text-white tabular-nums shrink-0">
                     {board.hero.value}
@@ -805,6 +903,8 @@ export function HistoryView({
           </table>
         </div>
       </section>
+        </>
+      )}
 
       {/* Edit / Add Season Modal */}
       {editingRow && (

@@ -1,4 +1,4 @@
-import type { BanterPost } from '../types';
+import type { BanterPost, ChadBlitzSchedule } from '../types';
 import { BanterView } from './BanterView';
 import { ChadBlitzProfile } from './ChadBlitzProfile';
 
@@ -14,6 +14,12 @@ interface ZcnViewProps {
   onOpenArticleFromChad: (postId: string) => void;
   onAddPost: (post: BanterPost) => void;
   onDeletePost: (id: string) => void;
+  currentWeek: number;
+  chadSchedule: ChadBlitzSchedule | null;
+  generatingChad: boolean;
+  chadError: string | null;
+  onClearChadError: () => void;
+  onGenerateChadColumn: (week?: number) => Promise<BanterPost>;
 }
 
 export function ZcnView({
@@ -26,6 +32,12 @@ export function ZcnView({
   onOpenArticleFromChad,
   onAddPost,
   onDeletePost,
+  currentWeek,
+  chadSchedule,
+  generatingChad,
+  chadError,
+  onClearChadError,
+  onGenerateChadColumn,
 }: ZcnViewProps) {
   return (
     <div className="space-y-6">
@@ -83,6 +95,12 @@ export function ZcnView({
           onOpenAuthorProfile={() => onChangeSection('chad')}
           onAddPost={onAddPost}
           onDeletePost={onDeletePost}
+          currentWeek={currentWeek}
+          chadSchedule={chadSchedule}
+          generatingChad={generatingChad}
+          chadError={chadError}
+          onClearChadError={onClearChadError}
+          onGenerateChadColumn={onGenerateChadColumn}
         />
       ) : (
         <ChadBlitzProfile

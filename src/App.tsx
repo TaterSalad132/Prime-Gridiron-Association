@@ -1,7 +1,7 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useEffect, useState } from 'react';
 import { Header } from './components/Header';
-import { HistoryView } from './components/HistoryView';
+import { HistoryView, type HistorySection } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
 import { ManagerProfileModal } from './components/ManagerProfileModal';
 import { MatchupsView } from './components/MatchupsView';
@@ -37,13 +37,14 @@ import { fetchSleeperLeagueSnapshot } from './services/sleeper';
 import type {
   ActiveTab,
   BanterPost,
+  ChadBlitzSchedule,
   LeagueSnapshot,
   SeasonHistoryRow,
 } from './types';
 
 const STORAGE_KEYS = {
   leagueId: 'pga_sleeper_league_id',
-  history: 'pga_history_rows_v7',
+  history: 'pga_history_rows_v8',
   banter: 'pga_banter_posts_v8',
 };
 
@@ -141,6 +142,7 @@ function readInitialLocalLeagueId(): string | null {
 
 interface ParsedRoute {
   tab: ActiveTab;
+  historySection: HistorySection;
   zcnSection: ZcnSection;
   rulesSection: RulesSection;
   articleId: string | null;
@@ -150,18 +152,26 @@ function parseLocationHash(): ParsedRoute {
   try {
     const raw = window.location.hash.replace(/^#/, '').trim();
     if (!raw) {
-      return { tab: 'home', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+      return { tab: 'home', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
     const [segment, sub] = raw.split('/');
     const key = segment.toLowerCase();
     if (key === 'standings') {
-      return { tab: 'standings', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+      return { tab: 'standings', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
     if (key === 'matchups') {
-      return { tab: 'matchups', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+      return { tab: 'matchups', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
     if (key === 'history') {
-      return { tab: 'history', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+      const subLower = (sub ?? '').toLowerCase();
+      const hs: HistorySection =
+        subLower === 'lounge' || subLower === 'hof' || subLower === 'legends'
+          ? 'lounge'
+          : 'trophies';
+      return { tab: 'history', historySection: hs, zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+    }
+    if (key === 'lounge' || key === 'hof') {
+      return { tab: 'history', historySection: 'lounge', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
     if (key === 'rules') {
       const subLower = (sub ?? '').toLowerCase();
@@ -169,25 +179,26 @@ function parseLocationHash(): ParsedRoute {
         subLower === 'offseason' || subLower === 'proposals' || subLower === 'votes'
           ? 'offseason'
           : 'constitution';
-      return { tab: 'rules', zcnSection: 'columns', rulesSection: rs, articleId: null };
+      return { tab: 'rules', historySection: 'trophies', zcnSection: 'columns', rulesSection: rs, articleId: null };
     }
     if (key === 'zcn') {
       if (sub && sub.toLowerCase() === 'chad') {
-        return { tab: 'zcn', zcnSection: 'chad', rulesSection: 'constitution', articleId: null };
+        return { tab: 'zcn', historySection: 'trophies', zcnSection: 'chad', rulesSection: 'constitution', articleId: null };
       }
       if (sub) {
         return {
           tab: 'zcn',
+          historySection: 'trophies',
           zcnSection: 'columns',
           rulesSection: 'constitution',
           articleId: decodeURIComponent(sub),
         };
       }
-      return { tab: 'zcn', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+      return { tab: 'zcn', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
     }
-    return { tab: 'home', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+    return { tab: 'home', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
   } catch {
-    return { tab: 'home', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
+    return { tab: 'home', historySection: 'trophies', zcnSection: 'columns', rulesSection: 'constitution', articleId: null };
   }
 }
 
@@ -195,8 +206,12 @@ function formatRouteHash(
   tab: ActiveTab,
   zcnSection: ZcnSection,
   rulesSection: RulesSection,
-  articleId: string | null
+  articleId: string | null,
+  historySection: HistorySection = 'trophies'
 ): string {
+  if (tab === 'history') {
+    return historySection === 'lounge' ? '#history/lounge' : '#history';
+  }
   if (tab === 'zcn') {
     if (zcnSection === 'chad') return '#zcn/chad';
     if (articleId) return `#zcn/${encodeURIComponent(articleId)}`;
@@ -211,6 +226,7 @@ function formatRouteHash(
 export default function App() {
   const initialRoute = parseLocationHash();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialRoute.tab);
+  const [historySection, setHistorySection] = useState<HistorySection>(initialRoute.historySection);
   const [zcnSection, setZcnSection] = useState<ZcnSection>(initialRoute.zcnSection);
   const [rulesSection, setRulesSection] = useState<RulesSection>(initialRoute.rulesSection);
   const [selectedManager, setSelectedManager] = useState<ActiveManagerProfile | null>(null);
@@ -238,6 +254,20 @@ export default function App() {
   const [banterPosts, setBanterPosts] = useState<BanterPost[]>(() =>
     readStorage<BanterPost[]>(STORAGE_KEYS.banter, DEFAULT_BANTER_POSTS)
   );
+  const [chadSchedule, setChadSchedule] = useState<ChadBlitzSchedule | null>(null);
+  const [generatingChad, setGeneratingChad] = useState(false);
+  const [chadError, setChadError] = useState<string | null>(null);
+
+  const mergeBanterLists = (incoming: BanterPost[], existing: BanterPost[]): BanterPost[] => {
+    const seen = new Set<string>();
+    const merged: BanterPost[] = [];
+    for (const item of [...incoming, ...existing]) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+    }
+    return merged;
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -250,6 +280,7 @@ export default function App() {
     const handleHashChange = () => {
       const next = parseLocationHash();
       setActiveTab(next.tab);
+      setHistorySection(next.historySection);
       setZcnSection(next.zcnSection);
       setRulesSection(next.rulesSection);
       setPendingArticleId(next.articleId);
@@ -262,10 +293,11 @@ export default function App() {
     tab: ActiveTab,
     section: ZcnSection,
     articleId: string | null = null,
-    nextRulesSection: RulesSection = rulesSection
+    nextRulesSection: RulesSection = rulesSection,
+    nextHistorySection: HistorySection = historySection
   ) => {
     try {
-      const nextHash = formatRouteHash(tab, section, nextRulesSection, articleId);
+      const nextHash = formatRouteHash(tab, section, nextRulesSection, articleId, nextHistorySection);
       if (window.location.hash !== nextHash) {
         const url = new URL(window.location.href);
         url.hash = nextHash;
@@ -335,13 +367,48 @@ export default function App() {
         // Keep default history archive
       }
 
+      let cloudBanter: BanterPost[] = [];
       try {
-        const cloudBanter = await fetchCloudBanterPosts();
-        if (active && cloudBanter && cloudBanter.length > 0) {
-          setBanterPosts(cloudBanter);
+        const loaded = await fetchCloudBanterPosts();
+        if (loaded && loaded.length > 0) {
+          cloudBanter = loaded;
         }
       } catch {
         // Keep default Chad Blitz posts
+      }
+
+      let serverBanter: BanterPost[] = [];
+      try {
+        const resp = await fetch('/api/chad-blitz/columns', {
+          headers: { Accept: 'application/json' },
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            columns?: BanterPost[];
+            schedule?: ChadBlitzSchedule;
+          };
+          if (active && data.schedule) {
+            setChadSchedule(data.schedule);
+          }
+          if (Array.isArray(data.columns)) {
+            serverBanter = data.columns;
+          }
+        }
+      } catch {
+        // Server archive endpoint unavailable in static preview
+      }
+
+      if (active && (serverBanter.length > 0 || cloudBanter.length > 0)) {
+        setBanterPosts((prev) => {
+          const base = cloudBanter.length > 0 ? cloudBanter : prev;
+          const merged = mergeBanterLists(serverBanter, base);
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.banter, JSON.stringify(merged));
+          } catch {
+            // Ignore storage errors
+          }
+          return merged;
+        });
       }
     }
 
@@ -449,9 +516,57 @@ export default function App() {
     }
   };
 
+  const handleGenerateChadColumn = async (week?: number): Promise<BanterPost> => {
+    setGeneratingChad(true);
+    setChadError(null);
+    try {
+      const resp = await fetch('/api/chad-blitz/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leagueId: savedLeagueId || DEFAULT_SLEEPER_LEAGUE_ID,
+          ...(week ? { week } : {}),
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        post?: BanterPost;
+        schedule?: ChadBlitzSchedule;
+        error?: string;
+      };
+      if (!resp.ok || !data.post) {
+        const msg =
+          data.error || 'Chad Blitz could not generate a column right now. Please try again.';
+        setChadError(msg);
+        throw new Error(msg);
+      }
+      const created = data.post;
+      if (data.schedule) setChadSchedule(data.schedule);
+      setBanterPosts((prev) => {
+        const next = mergeBanterLists([created], prev);
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.banter, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+      if (isCommissioner) {
+        saveCloudBanterPost(created).catch(() => {});
+      }
+      return created;
+    } finally {
+      setGeneratingChad(false);
+    }
+  };
+
   const handleSelectTab = (tab: ActiveTab) => {
     setActiveTab(tab);
-    updateHash(tab, zcnSection, tab === 'zcn' && zcnSection === 'columns' ? pendingArticleId : null);
+    if (tab === 'history') {
+      setHistorySection('trophies');
+      updateHash('history', zcnSection, null, rulesSection, 'trophies');
+    } else {
+      updateHash(tab, zcnSection, tab === 'zcn' && zcnSection === 'columns' ? pendingArticleId : null);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -481,6 +596,18 @@ export default function App() {
     updateHash('zcn', section, null);
   };
 
+  const handleOpenHistory = (section: HistorySection) => {
+    setHistorySection(section);
+    setActiveTab('history');
+    updateHash('history', zcnSection, null, rulesSection, section);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleChangeHistorySection = (section: HistorySection) => {
+    setHistorySection(section);
+    updateHash('history', zcnSection, null, rulesSection, section);
+  };
+
   const handleOpenRules = (section: RulesSection) => {
     setRulesSection(section);
     setActiveTab('rules');
@@ -501,9 +628,13 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-transparent text-[#ECF3EE] overflow-x-clip">
       <Header
         activeTab={activeTab}
+        historySection={historySection}
+        zcnSection={zcnSection}
+        rulesSection={rulesSection}
         onSelectTab={handleSelectTab}
-        onOpenSettings={() => setSettingsOpen(true)}
-        isLive={snapshot.isLive}
+        onOpenHistory={handleOpenHistory}
+        onOpenZcn={handleOpenZcn}
+        onOpenRules={handleOpenRules}
       />
 
       <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -549,6 +680,8 @@ export default function App() {
 
         {activeTab === 'history' && (
           <HistoryView
+            section={historySection}
+            onChangeSection={handleChangeHistorySection}
             historyRows={historyRows}
             records={DEFAULT_RECORDS}
             onSaveRow={handleSaveHistoryRow}
@@ -569,6 +702,12 @@ export default function App() {
             onOpenArticleFromChad={handleOpenArticleFromChad}
             onAddPost={handleAddBanterPost}
             onDeletePost={handleDeleteBanterPost}
+            currentWeek={snapshot.currentWeek}
+            chadSchedule={chadSchedule}
+            generatingChad={generatingChad}
+            chadError={chadError}
+            onClearChadError={() => setChadError(null)}
+            onGenerateChadColumn={handleGenerateChadColumn}
           />
         )}
 
@@ -610,10 +749,17 @@ export default function App() {
           <div className="flex flex-wrap items-center justify-center gap-5">
             <button
               type="button"
-              onClick={() => handleSelectTab('history')}
+              onClick={() => handleOpenHistory('trophies')}
               className="hover:text-[#CBD5E1] transition-colors cursor-pointer"
             >
               Trophy Room
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenHistory('lounge')}
+              className="hover:text-[#EBC96E] transition-colors cursor-pointer"
+            >
+              Legends Lounge
             </button>
             <button
               type="button"

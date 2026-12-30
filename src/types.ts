@@ -130,6 +130,19 @@ export interface BanterPost {
   coverAlt?: string;
   category?: 'weekly' | 'championship' | 'special';
   superlatives?: BanterSuperlative[];
+  generatedAt?: string;
+  sourceWeek?: number;
+  autoScheduled?: boolean;
+}
+
+export interface ChadBlitzSchedule {
+  label: string;
+  timezone: string;
+  lastAutoRunDateKey: string | null;
+  nextWednesdayIso: string;
+  geminiConfigured: boolean;
+  isGenerating: boolean;
+  lastError: string | null;
 }
 
 // Raw Sleeper API response shapes

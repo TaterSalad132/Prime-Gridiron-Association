@@ -1,8 +1,21 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Check, Link2, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock,
+  Link2,
+  Loader2,
+  PenLine,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CHAD_BLITZ_PORTRAIT } from '../data/chadBlitz';
 import { BANTER_FOOTBALL_IMAGE, BANTER_STADIUM_IMAGE } from '../data/mockLeague';
-import type { BanterPost } from '../types';
+import type { BanterPost, ChadBlitzSchedule } from '../types';
 
 interface BanterViewProps {
   posts: BanterPost[];
@@ -12,6 +25,29 @@ interface BanterViewProps {
   onOpenAuthorProfile: () => void;
   onAddPost: (post: BanterPost) => void;
   onDeletePost: (id: string) => void;
+  currentWeek: number;
+  chadSchedule: ChadBlitzSchedule | null;
+  generatingChad: boolean;
+  chadError: string | null;
+  onClearChadError: () => void;
+  onGenerateChadColumn: (week?: number) => Promise<BanterPost>;
+}
+
+function formatNextDropEt(iso: string): string | null {
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return null;
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(dt);
+  } catch {
+    return null;
+  }
 }
 
 export function BanterView({
@@ -22,6 +58,12 @@ export function BanterView({
   onOpenAuthorProfile,
   onAddPost,
   onDeletePost,
+  currentWeek,
+  chadSchedule,
+  generatingChad,
+  chadError,
+  onClearChadError,
+  onGenerateChadColumn,
 }: BanterViewProps) {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(
     initialPostId ?? null
@@ -29,9 +71,14 @@ export function BanterView({
   const [seasonFilter, setSeasonFilter] = useState<number | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
+  const [writerModalOpen, setWriterModalOpen] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const nextDropLabel = chadSchedule?.nextWednesdayIso
+    ? formatNextDropEt(chadSchedule.nextWednesdayIso)
+    : null;
 
   const selectPost = (postId: string | null) => {
     setSelectedPostId(postId);
@@ -282,17 +329,71 @@ export function BanterView({
           <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-white leading-none">
             Weekly Banter
           </h1>
+          <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9CB8A8]">
+            <Clock className="w-3.5 h-3.5 text-[#E8C15A] shrink-0" aria-hidden="true" />
+            <span>Auto-writes from Sleeper every Wednesday at 12:00 PM ET</span>
+            {nextDropLabel && (
+              <>
+                <span className="text-[#64748B]" aria-hidden="true">·</span>
+                <span className="text-[#CBD5E1] tabular-nums">Next: {nextDropLabel} ET</span>
+              </>
+            )}
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setComposerOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#06150E] bg-[#D4A843] hover:bg-[#EBC96E] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          New Post
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            disabled={generatingChad}
+            onClick={() => {
+              onClearChadError();
+              setWriterModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#06150E] bg-[#D4A843] hover:bg-[#EBC96E] disabled:opacity-65 disabled:cursor-wait rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            {generatingChad ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Writing…
+              </>
+            ) : (
+              <>
+                <PenLine className="w-4 h-4" />
+                Have Chad Write
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setComposerOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#FAF8F2] bg-[#0E2F21] hover:bg-[#17402E] border border-white/[0.12] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            New Post
+          </button>
+        </div>
       </section>
+
+      {chadError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl bg-[#2A1515] border border-[#F87171]/35 px-4 py-3 text-sm text-[#FECACA]"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#F87171] mt-0.5 shrink-0" />
+            <p className="leading-relaxed">{chadError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClearChadError}
+            aria-label="Dismiss error"
+            className="p-1 text-[#FCA5A5] hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -441,6 +542,23 @@ export function BanterView({
         </div>
       )}
 
+      {/* Chad Blitz Live Sleeper Writer Modal */}
+      {writerModalOpen && (
+        <WriteChadColumnModal
+          currentWeek={currentWeek}
+          schedule={chadSchedule}
+          generating={generatingChad}
+          onClose={() => {
+            if (!generatingChad) setWriterModalOpen(false);
+          }}
+          onGenerate={async (week) => {
+            const post = await onGenerateChadColumn(week);
+            setWriterModalOpen(false);
+            selectPost(post.id);
+          }}
+        />
+      )}
+
       {/* New Post Composer Modal */}
       {composerOpen && (
         <NewPostModal
@@ -452,6 +570,149 @@ export function BanterView({
           }}
         />
       )}
+    </div>
+  );
+}
+
+interface WriteChadColumnModalProps {
+  currentWeek: number;
+  schedule: ChadBlitzSchedule | null;
+  generating: boolean;
+  onClose: () => void;
+  onGenerate: (week?: number) => Promise<void>;
+}
+
+function WriteChadColumnModal({
+  currentWeek,
+  schedule,
+  generating,
+  onClose,
+  onGenerate,
+}: WriteChadColumnModalProps) {
+  const [selectedWeek, setSelectedWeek] = useState<string>('auto');
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const weekNum = selectedWeek === 'auto' ? undefined : Number(selectedWeek);
+    try {
+      await onGenerate(weekNum);
+    } catch (err) {
+      setLocalError(
+        err instanceof Error
+          ? err.message
+          : 'Chad Blitz could not finish that draft. Please try again.'
+      );
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="chad-writer-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-xl bg-[#0D261B] border border-[#D4A843]/25 shadow-2xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08]">
+          <div>
+            <h2 id="chad-writer-title" className="font-display text-2xl font-bold text-white">
+              ZCN Press Box
+            </h2>
+            <p className="text-xs text-[#9CB8A8] mt-0.5">
+              Live Sleeper standings, scores, matchups &amp; wire activity
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={generating}
+            onClick={onClose}
+            aria-label="Close press box"
+            className="p-2 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/5 disabled:opacity-40 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <p className="text-sm text-[#D8E1EB] leading-relaxed">
+            Chad automatically files a new column every{' '}
+            <span className="text-[#EBC96E] font-medium">Wednesday at 12:00 PM ET</span>.
+            Need an edition right now? Tell him which week to pull from Sleeper.
+          </p>
+
+          <div>
+            <label
+              htmlFor="chad-week-select"
+              className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+            >
+              Sleeper Week
+            </label>
+            <select
+              id="chad-week-select"
+              value={selectedWeek}
+              onChange={(e) => setSelectedWeek(e.target.value)}
+              disabled={generating}
+              className="w-full px-3 py-2 rounded-lg bg-[#06150E] border border-white/12 text-white text-sm focus:outline-none focus:border-[#D4A843]"
+            >
+              <option value="auto">
+                Current Sleeper Week (Week {currentWeek})
+              </option>
+              {Array.from({ length: 18 }, (_, i) => i + 1).map((wk) => (
+                <option key={wk} value={String(wk)}>
+                  Week {wk}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {schedule && !schedule.geminiConfigured && (
+            <div className="rounded-lg bg-[#2A2210] border border-[#E8C15A]/30 px-3.5 py-2.5 text-xs text-[#F4D67E] leading-relaxed">
+              Live writing requires <code className="font-mono">GEMINI_API_KEY</code> to be set
+              in Settings → Secrets.
+            </div>
+          )}
+
+          {localError && (
+            <div className="rounded-lg bg-[#2A1515] border border-[#F87171]/35 px-3.5 py-2.5 text-xs text-[#FECACA] leading-relaxed">
+              {localError}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/[0.08]">
+            <button
+              type="button"
+              disabled={generating}
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-[#CBD5E1] hover:text-white hover:bg-white/5 rounded-lg transition-colors disabled:opacity-40 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={generating}
+              className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-[#06150E] bg-[#D4A843] hover:bg-[#EBC96E] disabled:opacity-65 disabled:cursor-wait rounded-lg transition-colors cursor-pointer"
+            >
+              {generating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Chad Is Writing…
+                </>
+              ) : (
+                <>
+                  <PenLine className="w-4 h-4" />
+                  Write &amp; Publish
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

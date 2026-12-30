@@ -263,10 +263,10 @@ export const DEFAULT_HISTORY_ROWS: SeasonHistoryRow[] = [
     year: 2026,
     champion: 'In Progress',
     runnerUp: 'TBD',
-    lastPlace: 'TBD',
+    lastPlace: 'JBaelz (Jake Baelz)',
     regSeasonFirst: 'Idontwannabehere (Sierra Mauller · 13-2)',
     notes:
-      'Green Jacket Classic XIII: Sierra vs. Nathan (Riot) · Nicoletta Memorial: Matt vs. Jake',
+      'Green Jacket Classic XIII: Sierra vs. Nathan (Riot) · Nicoletta Memorial: Jake Baelz (lost to Matt Codd)',
   },
   {
     id: '2025',
@@ -440,8 +440,7 @@ export const DEFAULT_RECORDS: LeagueRecord[] = [
   },
 ];
 
-// Complete 6 official Top-5 Record Leaderboards from user's uploaded graphic
-// (Note: clearly distinguishes Nathan Barker vs. Nathan Crowther)
+// Complete 6 official Top-5 Record Leaderboards
 export const OFFICIAL_LEADERBOARDS: RecordLeaderboard[] = [
   {
     id: 'high-week-top5',
@@ -454,9 +453,9 @@ export const OFFICIAL_LEADERBOARDS: RecordLeaderboard[] = [
       meta: 'Week 5, 2019',
     },
     entries: [
-      { rank: '2', name: 'Brian Glover', value: '219.14', meta: '2026 · Sleeper' },
-      { rank: '3', name: 'Nathan Crowther', value: '216.56', meta: '2026 · Sleeper' },
-      { rank: '4', name: 'Sierra Mauller', value: '215.90', meta: '2026 · Sleeper' },
+      { rank: '2', name: 'Brian Glover', value: '219.14', meta: '2026' },
+      { rank: '3', name: 'Nathan Crowther', value: '216.56', meta: '2026' },
+      { rank: '4', name: 'Sierra Mauller', value: '215.90', meta: '2026' },
       { rank: '5', name: 'Michael Miller', value: '213.49', meta: '2021' },
     ],
   },
@@ -520,13 +519,13 @@ export const OFFICIAL_LEADERBOARDS: RecordLeaderboard[] = [
     hero: {
       name: 'Tyler Summerfield',
       value: '2,598.42',
-      meta: 'All-time single-season peak',
+      meta: '',
     },
     entries: [
-      { rank: '2', name: 'Nathan Crowther', value: '2,310.90', meta: 'Crowther' },
-      { rank: '3', name: 'Nathan Crowther', value: '2,257.94', meta: 'Crowther' },
-      { rank: '4', name: 'Brian Glover', value: '2,220.92', meta: 'Active' },
-      { rank: '5', name: 'Brian Glover', value: '2,203.30', meta: 'Active' },
+      { rank: '2', name: 'Nathan Crowther', value: '2,310.90' },
+      { rank: '3', name: 'Nathan Crowther', value: '2,257.94' },
+      { rank: '4', name: 'Brian Glover', value: '2,220.92' },
+      { rank: '5', name: 'Brian Glover', value: '2,203.30' },
     ],
   },
   {
@@ -537,7 +536,7 @@ export const OFFICIAL_LEADERBOARDS: RecordLeaderboard[] = [
     hero: {
       name: 'Nathan Barker',
       value: '1,186',
-      meta: 'Barker (2018–2021)',
+      meta: '',
     },
     entries: [
       { rank: '2', name: 'Wyatt Hume', value: '1,190' },
