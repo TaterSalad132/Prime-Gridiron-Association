@@ -9,7 +9,10 @@ import { RulesView, type RulesSection } from './components/RulesView';
 import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
 import { ZcnView, type ZcnSection } from './components/ZcnView';
-import type { ActiveManagerProfile } from './data/managers';
+import {
+  syncDefendingChampionFromHistory,
+  type ActiveManagerProfile,
+} from './data/managers';
 import {
   DEFAULT_BANTER_POSTS,
   DEFAULT_HISTORY_ROWS,
@@ -282,6 +285,10 @@ export default function App() {
     });
     return unsub;
   }, []);
+
+  useEffect(() => {
+    syncDefendingChampionFromHistory(historyRows);
+  }, [historyRows]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -648,6 +655,7 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             snapshot={snapshot}
+            historyRows={historyRows}
             latestPost={banterPosts[0]}
             onViewStandings={() => handleSelectTab('standings')}
             onViewMatchups={() => handleSelectTab('matchups')}
@@ -663,6 +671,7 @@ export default function App() {
         {activeTab === 'standings' && (
           <StandingsView
             snapshot={snapshot}
+            historyRows={historyRows}
             loading={loadingLeague}
             error={leagueError}
             latestPost={banterPosts[0]}
@@ -679,6 +688,7 @@ export default function App() {
         {activeTab === 'matchups' && (
           <MatchupsView
             snapshot={snapshot}
+            historyRows={historyRows}
             selectedWeek={selectedWeek}
             onSelectWeek={setSelectedWeek}
             onOpenSettings={() => setSettingsOpen(true)}

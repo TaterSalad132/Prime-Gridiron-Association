@@ -1,3 +1,4 @@
+import { formatAuthError } from '../firebase';
 import type { User } from 'firebase/auth';
 import {
   Check,
@@ -88,10 +89,7 @@ function parseFriendlyError(err: unknown): string {
   } catch {
     // Not wrapped JSON
   }
-  if (err.message.includes('popup-closed-by-user')) {
-    return 'Sign-in popup was closed before finishing.';
-  }
-  return err.message;
+  return formatAuthError(err);
 }
 
 type ProposalFilter = 'proposed' | 'decided' | 'all';

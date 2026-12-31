@@ -16,7 +16,8 @@ import {
   type MedalTone,
 } from '../data/achievements';
 import {
-  NATHAN_GREEN_JACKET_AVATAR,
+  getEffectiveManagerAvatar,
+  isGreenJacketAvatarUrl,
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
@@ -185,10 +186,8 @@ export function ManagerProfileModal({
 
   if (!manager) return null;
 
-  const avatarSrc =
-    manager.id === 'nathan-crowther'
-      ? NATHAN_GREEN_JACKET_AVATAR
-      : manager.avatar;
+  const avatarSrc = getEffectiveManagerAvatar(manager, historyRows);
+  const isGreenJacket = isGreenJacketAvatarUrl(avatarSrc);
 
   const isAlumni = manager.status === 'retired';
   const showDistinctTeamName =
@@ -214,9 +213,7 @@ export function ManagerProfileModal({
                 alt={`${manager.name} portrait`}
                 referrerPolicy="no-referrer"
                 className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover object-top border border-[#E8C15A]/45 shrink-0 ${
-                  manager.id === 'nathan-crowther'
-                    ? 'bg-[#05091E]'
-                    : 'bg-[#ECE2C8]'
+                  isGreenJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
                 }`}
               />
             ) : (

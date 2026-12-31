@@ -3,7 +3,10 @@ import { ArrowRight } from 'lucide-react';
 import { CHAD_BLITZ_PORTRAIT } from '../data/chadBlitz';
 import {
   ACTIVE_MANAGERS,
-  NATHAN_GREEN_JACKET_AVATAR,
+  getDefendingChampionManager,
+  getDefendingChampionRow,
+  getEffectiveManagerAvatar,
+  isGreenJacketAvatarUrl,
 } from '../data/managers';
 import {
   GREEN_JACKET_TEASER_IMAGE,
@@ -14,10 +17,11 @@ import {
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
 import type { ActiveManagerProfile } from '../data/managers';
-import type { BanterPost, LeagueSnapshot } from '../types';
+import type { BanterPost, LeagueSnapshot, SeasonHistoryRow } from '../types';
 
 interface HomeViewProps {
   snapshot: LeagueSnapshot;
+  historyRows: SeasonHistoryRow[];
   latestPost?: BanterPost;
   onViewStandings: () => void;
   onViewMatchups: () => void;
@@ -31,6 +35,7 @@ interface HomeViewProps {
 
 export function HomeView({
   snapshot,
+  historyRows,
   latestPost,
   onViewStandings,
   onViewMatchups,
@@ -46,6 +51,13 @@ export function HomeView({
   const [cupFailed, setCupFailed] = useState(false);
   const [nicolettaFailed, setNicolettaFailed] = useState(false);
   const [chadFailed, setChadFailed] = useState(false);
+
+  const defendingRow = getDefendingChampionRow(historyRows);
+  const defendingChamp = getDefendingChampionManager(historyRows);
+  const defendingChampAvatar = defendingChamp
+    ? getEffectiveManagerAvatar(defendingChamp, historyRows)
+    : null;
+  const defendingAvatarIsJacket = isGreenJacketAvatarUrl(defendingChampAvatar);
 
   return (
     <div className="space-y-10 sm:space-y-14">
@@ -254,16 +266,24 @@ export function HomeView({
                 The Presidents Cup
               </h3>
               <p className="text-xs sm:text-sm text-[#B7CEC0] mt-1 leading-relaxed">
-                Defending 2025 Champion:{' '}
-                <span className="text-[#FAF8F2] font-medium">Nathan Crowther (Riot)</span>
+                Defending {defendingRow?.year ?? 2025} Champion:{' '}
+                <span className="text-[#FAF8F2] font-medium">
+                  {defendingChamp
+                    ? `${defendingChamp.name} (${defendingChamp.teamName})`
+                    : defendingRow?.champion ?? 'Nathan Crowther (Riot)'}
+                </span>
               </p>
               <div className="flex items-center gap-2.5 mt-2.5">
-                <img
-                  src={NATHAN_GREEN_JACKET_AVATAR}
-                  alt="Nathan Crowther wearing the PGA Green Jacket"
-                  referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-full object-cover object-top border border-[#E8C15A]/50 bg-[#05091E] shrink-0"
-                />
+                {defendingChampAvatar && (
+                  <img
+                    src={defendingChampAvatar}
+                    alt={`${defendingChamp?.name ?? 'Defending champion'} wearing the PGA Green Jacket`}
+                    referrerPolicy="no-referrer"
+                    className={`w-8 h-8 rounded-full object-cover object-top border border-[#E8C15A]/50 shrink-0 ${
+                      defendingAvatarIsJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
+                    }`}
+                  />
+                )}
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F3D37A]">
                   Past Champions <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
@@ -324,41 +344,58 @@ export function HomeView({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 sm:gap-4">
-          {ACTIVE_MANAGERS.map((mgr) => (
-            <button
-              key={mgr.id}
-              type="button"
-              onClick={() => onOpenManager(mgr)}
-              className="group rounded-xl overflow-hidden bg-[#0D2B1D] hover:bg-[#123826] border border-white/[0.08] hover:border-[#D4A843]/40 transition-colors text-center flex flex-col cursor-pointer"
-            >
-              <div className="aspect-square w-full bg-[#ECE2C8] overflow-hidden p-1.5">
-                <img
-                  src={mgr.avatar}
-                  alt={`${mgr.name} (${mgr.teamName})`}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain group-hover:scale-[1.04] transition-transform duration-200"
-                />
-              </div>
-              <div className="px-2.5 py-3 flex-1 flex flex-col justify-between gap-2">
-                <div>
-                  <p className="text-xs sm:text-[13px] font-semibold text-[#FAF8F2] truncate">
-                    {mgr.teamName}
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-[#9CB8A8] truncate mt-0.5">
-                    {mgr.name}
-                  </p>
-                  {mgr.badge && (
-                    <p className="text-[10px] font-medium text-[#F3D37A] mt-1">
-                      {mgr.badge}
-                    </p>
-                  )}
+          {ACTIVE_MANAGERS.map((mgr) => {
+            const avatarSrc = getEffectiveManagerAvatar(mgr, historyRows);
+            const isGreenJacket = isGreenJacketAvatarUrl(avatarSrc);
+            const isDefendingChamp = defendingChamp?.id === mgr.id;
+            return (
+              <button
+                key={mgr.id}
+                type="button"
+                onClick={() => onOpenManager(mgr)}
+                className={`group rounded-xl overflow-hidden bg-[#0D2B1D] hover:bg-[#123826] border transition-colors text-center flex flex-col cursor-pointer ${
+                  isDefendingChamp
+                    ? 'border-[#E8C15A]/50 hover:border-[#F3D37A]/80'
+                    : 'border-white/[0.08] hover:border-[#D4A843]/40'
+                }`}
+              >
+                <div
+                  className={`aspect-square w-full overflow-hidden ${
+                    isGreenJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8] p-1.5'
+                  }`}
+                >
+                  <img
+                    src={avatarSrc}
+                    alt={`${mgr.name} (${mgr.teamName})${
+                      isGreenJacket ? ' wearing the PGA Green Jacket' : ''
+                    }`}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full group-hover:scale-[1.04] transition-transform duration-200 ${
+                      isGreenJacket ? 'object-cover object-top' : 'object-contain'
+                    }`}
+                  />
                 </div>
-                <span className="inline-flex items-center justify-center gap-1 pt-2 border-t border-white/[0.07] text-[11px] font-semibold text-[#E8C15A] group-hover:text-[#FAF8F2] transition-colors">
-                  View Profile <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                </span>
-              </div>
-            </button>
-          ))}
+                <div className="px-2.5 py-3 flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <p className="text-xs sm:text-[13px] font-semibold text-[#FAF8F2] truncate">
+                      {mgr.teamName}
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-[#9CB8A8] truncate mt-0.5">
+                      {mgr.name}
+                    </p>
+                    {(isDefendingChamp || mgr.badge) && (
+                      <p className="text-[10px] font-medium text-[#F3D37A] mt-1">
+                        {isDefendingChamp ? 'Defending Champ' : mgr.badge}
+                      </p>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center justify-center gap-1 pt-2 border-t border-white/[0.07] text-[11px] font-semibold text-[#E8C15A] group-hover:text-[#FAF8F2] transition-colors">
+                    View Profile <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
 

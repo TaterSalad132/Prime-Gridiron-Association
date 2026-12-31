@@ -1,9 +1,14 @@
 import { useState } from 'react';
-import { resolveCustomManagerAvatar } from '../data/managers';
+import {
+  isGreenJacketAvatarUrl,
+  resolveCustomManagerAvatarForHistory,
+} from '../data/managers';
+import type { SeasonHistoryRow } from '../types';
 
 interface TeamAvatarProps {
   name: string;
   avatarUrl?: string | null;
+  historyRows?: SeasonHistoryRow[];
   size?: 'sm' | 'md' | 'lg';
   accent?: 'gold' | 'emerald' | 'default';
 }
@@ -31,23 +36,29 @@ function getInitials(name: string): string {
 export function TeamAvatar({
   name,
   avatarUrl,
+  historyRows,
   size = 'md',
   accent = 'default',
 }: TeamAvatarProps) {
   const [failed, setFailed] = useState(false);
 
   const safeUrl =
-    resolveCustomManagerAvatar(name) ??
+    resolveCustomManagerAvatarForHistory(historyRows, name) ??
     (avatarUrl && !avatarUrl.includes('sleepercdn.com') ? avatarUrl : null);
 
   if (safeUrl && !failed) {
+    const isGreenJacket = isGreenJacketAvatarUrl(safeUrl);
     return (
       <img
         src={safeUrl}
         alt={`${name} avatar`}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`${SIZE_CLASSES[size]} rounded-lg object-cover object-top border border-[#D4A843]/25 shrink-0 bg-[#ECE2C8]`}
+        className={`${SIZE_CLASSES[size]} rounded-lg object-cover object-top border shrink-0 ${
+          isGreenJacket
+            ? 'border-[#E8C15A]/55 bg-[#05091E]'
+            : 'border-[#D4A843]/25 bg-[#ECE2C8]'
+        }`}
       />
     );
   }

@@ -14,11 +14,12 @@ import {
   type ActiveManagerProfile,
 } from '../data/managers';
 import { calculateWinPct } from '../services/sleeper';
-import type { BanterPost, LeagueSnapshot, LeagueTeam } from '../types';
+import type { BanterPost, LeagueSnapshot, LeagueTeam, SeasonHistoryRow } from '../types';
 import { TeamAvatar } from './TeamAvatar';
 
 interface StandingsViewProps {
   snapshot: LeagueSnapshot;
+  historyRows?: SeasonHistoryRow[];
   loading: boolean;
   error: string | null;
   latestPost?: BanterPost;
@@ -36,6 +37,7 @@ type SortDir = 'asc' | 'desc';
 
 export function StandingsView({
   snapshot,
+  historyRows,
   loading,
   error,
   latestPost,
@@ -381,6 +383,7 @@ export function StandingsView({
                                 <TeamAvatar
                                   name={team.teamName}
                                   avatarUrl={team.avatarUrl}
+                                  historyRows={historyRows}
                                   size="sm"
                                   accent={
                                     team.playoffSeed === 1

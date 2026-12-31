@@ -1,4 +1,4 @@
-import type { ManagerCareerRow } from '../types';
+import type { ManagerCareerRow, SeasonHistoryRow } from '../types';
 
 export interface ManagerCareerInfo {
   highlights?: string[];
@@ -9,6 +9,7 @@ export interface ActiveManagerProfile {
   name: string;
   teamName: string;
   avatar: string;
+  greenJacketAvatar?: string;
   badge?: string;
   status?: 'active' | 'retired';
   winListName: string;
@@ -17,6 +18,15 @@ export interface ActiveManagerProfile {
 
 export const NATHAN_GREEN_JACKET_AVATAR =
   '/assets/managers/nathan-green-jacket.png';
+
+// Add each new champion's Green Jacket portrait here (keyed by manager id).
+// The active defending champion automatically wears it everywhere on the site
+// for the entire season they hold the Presidents Cup.
+export const GREEN_JACKET_AVATAR_BY_MANAGER_ID: Record<string, string> = {
+  'nathan-crowther': NATHAN_GREEN_JACKET_AVATAR,
+};
+
+let activeDefendingChampionId: string | null = 'nathan-crowther';
 
 export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
   {
@@ -39,6 +49,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     name: 'Nathan Crowther',
     teamName: 'Riot',
     avatar: '/assets/managers/nathan-crowther.png',
+    greenJacketAvatar: NATHAN_GREEN_JACKET_AVATAR,
     badge: 'Defending Champ',
     winListName: 'Nathan Crowther',
     career: {
@@ -159,7 +170,7 @@ const SLEEPER_ID_TO_MANAGER_ID: Record<string, string> = {
 
 const MANAGER_AVATAR_ALIASES: { managerId: string; match: string[]; avatar: string }[] = [
   { managerId: 'sierra-mauller', match: ['idontwannabehere', 'sierra mauller', 'sierra'], avatar: '/assets/managers/sierra-mauller.png' },
-  { managerId: 'nathan-crowther', match: ['llriot', 'nathan crowther', 'nathan crowder', 'crowther', 'crowder', 'riot'], avatar: NATHAN_GREEN_JACKET_AVATAR },
+  { managerId: 'nathan-crowther', match: ['llriot', 'nathan crowther', 'nathan crowder', 'crowther', 'crowder', 'riot'], avatar: '/assets/managers/nathan-crowther.png' },
   { managerId: 'brian-glover', match: ['batkins331', 'team batkins', 'batkins', 'brian glover', 'glover'], avatar: '/assets/managers/brian-glover.png' },
   { managerId: 'herb-vance', match: ['herbievance', "i didn't hear no bell", 'i didnt hear no bell', 'didnt hear no bell', 'no bell', 'hern dogs', 'herb vance', 'herbie'], avatar: '/assets/managers/herb-vance.png' },
   { managerId: 'rylee-moore', match: ['d3monst33ler', 'demonsteeler', 'd3mon', 'rylee moore', 'rylee'], avatar: '/assets/managers/rylee-moore.png' },
@@ -169,6 +180,79 @@ const MANAGER_AVATAR_ALIASES: { managerId: string; match: string[]; avatar: stri
   { managerId: 'matt-codd', match: ['mcodd25', 'tankadelphia', 'matt codd', 'codd'], avatar: '/assets/managers/matt-codd.png' },
   { managerId: 'jaron-oneal', match: ['jimmyjonshwaaaannnnn', 'jimmyjonshwaaan', 'jimmyjon', 'jaron oneal', 'jaron'], avatar: '/assets/managers/jaron-oneal.png' },
 ];
+
+export function isGreenJacketAvatarUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return (
+    url.includes('green-jacket') ||
+    Object.values(GREEN_JACKET_AVATAR_BY_MANAGER_ID).includes(url)
+  );
+}
+
+export function getDefendingChampionRow(
+  historyRows: SeasonHistoryRow[]
+): SeasonHistoryRow | undefined {
+  return [...historyRows]
+    .sort((a, b) => b.year - a.year)
+    .find((row) => {
+      if (row.isMemorialTribute) return false;
+      const champ = row.champion?.trim().toLowerCase() ?? '';
+      return (
+        champ.length > 0 &&
+        champ !== 'in progress' &&
+        champ !== 'tbd' &&
+        champ !== 'no season' &&
+        champ !== '—' &&
+        champ !== '-'
+      );
+    });
+}
+
+export function getDefendingChampionManager(
+  historyRows: SeasonHistoryRow[]
+): ActiveManagerProfile | undefined {
+  const row = getDefendingChampionRow(historyRows);
+  if (!row) return undefined;
+  return findActiveManagerByIdOrName(row.champion);
+}
+
+export function syncDefendingChampionFromHistory(
+  historyRows: SeasonHistoryRow[]
+): string | null {
+  const champ = getDefendingChampionManager(historyRows);
+  activeDefendingChampionId = champ?.id ?? null;
+  return activeDefendingChampionId;
+}
+
+function applyDefendingChampionAvatar(
+  managerId: string,
+  baseAvatar: string,
+  defendingChampId?: string | null
+): string {
+  const champId =
+    defendingChampId !== undefined ? defendingChampId : activeDefendingChampionId;
+  if (champId && managerId === champId) {
+    return GREEN_JACKET_AVATAR_BY_MANAGER_ID[managerId] || baseAvatar;
+  }
+  return baseAvatar;
+}
+
+export function getEffectiveManagerAvatar(
+  manager: ActiveManagerProfile,
+  historyRows?: SeasonHistoryRow[]
+): string {
+  const defendingChampId = historyRows
+    ? getDefendingChampionManager(historyRows)?.id ?? null
+    : activeDefendingChampionId;
+  if (defendingChampId && manager.id === defendingChampId) {
+    return (
+      manager.greenJacketAvatar ||
+      GREEN_JACKET_AVATAR_BY_MANAGER_ID[manager.id] ||
+      manager.avatar
+    );
+  }
+  return manager.avatar;
+}
 
 export function findActiveManagerByIdOrName(query: string): ActiveManagerProfile | undefined {
   const lower = query.toLowerCase().trim();
@@ -192,12 +276,21 @@ export function findActiveManagerByIdOrName(query: string): ActiveManagerProfile
   );
 }
 
-export function resolveCustomManagerAvatar(...hints: (string | null | undefined)[]): string | null {
+export function resolveCustomManagerAvatarForHistory(
+  historyRows: SeasonHistoryRow[] | undefined,
+  ...hints: (string | null | undefined)[]
+): string | null {
+  const defendingChampId = historyRows
+    ? getDefendingChampionManager(historyRows)?.id ?? null
+    : undefined;
+
   for (const hint of hints) {
     if (hint && SLEEPER_ID_TO_MANAGER_ID[hint.trim()]) {
       const mId = SLEEPER_ID_TO_MANAGER_ID[hint.trim()];
       const entry = MANAGER_AVATAR_ALIASES.find((e) => e.managerId === mId);
-      if (entry) return entry.avatar;
+      if (entry) {
+        return applyDefendingChampionAvatar(entry.managerId, entry.avatar, defendingChampId);
+      }
     }
   }
 
@@ -215,11 +308,15 @@ export function resolveCustomManagerAvatar(...hints: (string | null | undefined)
 
   for (const entry of MANAGER_AVATAR_ALIASES) {
     if (entry.match.some((alias) => combined.includes(alias))) {
-      return entry.avatar;
+      return applyDefendingChampionAvatar(entry.managerId, entry.avatar, defendingChampId);
     }
   }
 
   return null;
+}
+
+export function resolveCustomManagerAvatar(...hints: (string | null | undefined)[]): string | null {
+  return resolveCustomManagerAvatarForHistory(undefined, ...hints);
 }
 
 export function buildProfileFromWinList(row: ManagerCareerRow): ActiveManagerProfile {

@@ -11,6 +11,7 @@ import {
   Unlink,
   X,
 } from 'lucide-react';
+import { formatAuthError } from '../firebase';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -86,13 +87,7 @@ export function SettingsModal({
     try {
       await fn();
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
-      setError(
-        message.includes('popup-closed-by-user')
-          ? 'Sign-in popup was closed before finishing.'
-          : message
-      );
+      setError(formatAuthError(err));
     } finally {
       setAuthLoading(false);
     }

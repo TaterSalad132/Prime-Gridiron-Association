@@ -93,6 +93,25 @@ async function testConnection() {
 }
 void testConnection();
 
+export function formatAuthError(err: unknown): string {
+  const message =
+    err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
+  if (message.includes('auth/unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'this domain';
+    return `This domain (${host}) isn't authorized for Google Sign-In yet. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (message.includes('popup-closed-by-user')) {
+    return 'Sign-in popup was closed before finishing.';
+  }
+  if (message.includes('popup-blocked')) {
+    return 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
+  }
+  return message;
+}
+
 export async function signInCommissioner() {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;

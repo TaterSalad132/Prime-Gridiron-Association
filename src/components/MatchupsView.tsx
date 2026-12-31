@@ -9,11 +9,12 @@ import {
 } from 'lucide-react';
 import { buildSampleMatchups } from '../data/mockLeague';
 import { fetchSleeperMatchups } from '../services/sleeper';
-import type { HeadToHeadMatchup, LeagueSnapshot, LeagueTeam } from '../types';
+import type { HeadToHeadMatchup, LeagueSnapshot, LeagueTeam, SeasonHistoryRow } from '../types';
 import { TeamAvatar } from './TeamAvatar';
 
 interface MatchupsViewProps {
   snapshot: LeagueSnapshot;
+  historyRows?: SeasonHistoryRow[];
   selectedWeek: number;
   onSelectWeek: (week: number) => void;
   onOpenSettings: () => void;
@@ -32,6 +33,7 @@ function getTeamPpg(team: LeagueTeam): number {
 
 export function MatchupsView({
   snapshot,
+  historyRows,
   selectedWeek,
   onSelectWeek,
   onOpenSettings,
@@ -322,6 +324,7 @@ export function MatchupsView({
                     <TeamAvatar
                       name={teamA.team.teamName}
                       avatarUrl={teamA.team.avatarUrl}
+                      historyRows={historyRows}
                       size="md"
                       accent={aWinning ? 'emerald' : 'default'}
                     />
@@ -362,6 +365,7 @@ export function MatchupsView({
                       <TeamAvatar
                         name={teamB.team.teamName}
                         avatarUrl={teamB.team.avatarUrl}
+                        historyRows={historyRows}
                         size="md"
                         accent={bWinning ? 'emerald' : 'default'}
                       />
@@ -466,6 +470,7 @@ export function MatchupsView({
                   <TeamAvatar
                     name={activeMatchup.teamA.team.teamName}
                     avatarUrl={activeMatchup.teamA.team.avatarUrl}
+                    historyRows={historyRows}
                     size="lg"
                     accent="gold"
                   />
@@ -489,6 +494,7 @@ export function MatchupsView({
                     <TeamAvatar
                       name={activeMatchup.teamB.team.teamName}
                       avatarUrl={activeMatchup.teamB.team.avatarUrl}
+                      historyRows={historyRows}
                       size="lg"
                       accent="emerald"
                     />

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Award, Pencil, Plus, RotateCcw, Search, Shield, Trophy, X } from 'lucide-react';
 import { THE_VAULT_QUOTE } from '../data/legends';
 import {
-  NATHAN_GREEN_JACKET_AVATAR,
   buildProfileFromWinList,
+  getDefendingChampionManager,
+  getDefendingChampionRow,
+  getEffectiveManagerAvatar,
+  isGreenJacketAvatarUrl,
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
@@ -109,6 +112,13 @@ export function HistoryView({
     () => [...historyRows].sort((a, b) => b.year - a.year),
     [historyRows]
   );
+
+  const defendingRow = useMemo(() => getDefendingChampionRow(historyRows), [historyRows]);
+  const defendingChamp = useMemo(() => getDefendingChampionManager(historyRows), [historyRows]);
+  const defendingChampAvatar = defendingChamp
+    ? getEffectiveManagerAvatar(defendingChamp, historyRows)
+    : null;
+  const defendingAvatarIsJacket = isGreenJacketAvatarUrl(defendingChampAvatar);
 
   const filteredHistory = useMemo(() => {
     if (filter === 'completed') return sortedHistory.filter((r) => !r.isMemorialTribute);
@@ -343,22 +353,28 @@ export function HistoryView({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3.5 rounded-lg bg-[#082016] border border-[#D4A843]/30 p-3">
-                  <img
-                    src={NATHAN_GREEN_JACKET_AVATAR}
-                    alt="Nathan Crowther wearing the Green Jacket"
-                    referrerPolicy="no-referrer"
-                    className="w-12 h-12 rounded-lg object-cover object-top bg-[#05091E] border border-[#D4A843]/45 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium text-[#E8C15A]">
-                      Defending Champion · Wearing the Green Jacket
-                    </p>
-                    <p className="text-sm font-semibold text-[#FAF8F2] truncate">
-                      Riot (Nathan Crowther) · 2025
-                    </p>
+                {defendingRow && (
+                  <div className="flex items-center gap-3.5 rounded-lg bg-[#082016] border border-[#D4A843]/30 p-3">
+                    {defendingChampAvatar && (
+                      <img
+                        src={defendingChampAvatar}
+                        alt={`${defendingChamp?.name ?? defendingRow.champion} wearing the Green Jacket`}
+                        referrerPolicy="no-referrer"
+                        className={`w-12 h-12 rounded-lg object-cover object-top border border-[#D4A843]/45 shrink-0 ${
+                          defendingAvatarIsJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
+                        }`}
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-[#E8C15A]">
+                        Defending Champion · Wearing the Green Jacket
+                      </p>
+                      <p className="text-sm font-semibold text-[#FAF8F2] truncate">
+                        {defendingRow.champion} · {defendingRow.year}
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Engraved brass champion plaques */}
                 <div className="border-t border-white/[0.08] pt-4 space-y-3">
