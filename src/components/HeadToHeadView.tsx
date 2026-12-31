@@ -278,7 +278,7 @@ export function HeadToHeadView({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto w-full max-w-full">
             <table className="w-full text-left border-collapse text-xs min-w-[600px]">
               <thead>
                 <tr className="border-b border-white/[0.06] text-[11px] text-[#94A3B8]">
@@ -333,7 +333,7 @@ export function HeadToHeadView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto w-full max-w-full">
           <table className="w-full border-collapse text-[11px] min-w-[780px]">
             <thead>
               <tr className="border-b border-white/[0.08] bg-[#0A1E15] text-[#94A3B8]">

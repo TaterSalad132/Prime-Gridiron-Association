@@ -371,11 +371,20 @@ export default function App() {
         loadLeague(targetLeagueId, true).catch(() => {});
       }
 
-      // Load shared cloud history & banter if populated
+      // Load shared cloud history & banter if populated (merge so partial cloud sets keep official archive years)
       try {
         const cloudHistory = await fetchCloudHistory();
         if (active && cloudHistory && cloudHistory.length > 0) {
-          setHistoryRows(cloudHistory);
+          const mergedByKey = new Map<string, SeasonHistoryRow>();
+          for (const row of DEFAULT_HISTORY_ROWS) {
+            mergedByKey.set(String(row.year), row);
+          }
+          for (const row of cloudHistory) {
+            const key = row.year ? String(row.year) : row.id;
+            mergedByKey.set(key, row);
+          }
+          const merged = Array.from(mergedByKey.values()).sort((a, b) => b.year - a.year);
+          setHistoryRows(merged);
         }
       } catch {
         // Keep default history archive
@@ -651,7 +660,7 @@ export default function App() {
         onOpenRules={handleOpenRules}
       />
 
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 w-full min-w-0 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {activeTab === 'home' && (
           <HomeView
             snapshot={snapshot}

@@ -193,11 +193,11 @@ export function HistoryView({
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 min-w-0 w-full max-w-full">
       {/* Page Title & Dedicated Section Switcher */}
-      <section className="flex flex-col gap-5 pb-5 border-b border-white/[0.08]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
+      <section className="flex flex-col gap-5 pb-5 border-b border-white/[0.08] min-w-0 w-full max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 min-w-0">
+          <div className="min-w-0">
             <p className="text-xs font-medium text-[#EBC96E] mb-1.5">
               Est. 2012
               <span className="mx-2 text-[#64748B]" aria-hidden="true">·</span>
@@ -216,11 +216,11 @@ export function HistoryView({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto w-full sm:w-auto max-w-full min-w-0">
             <div
               role="tablist"
               aria-label="History sections"
-              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#0E2F21] border border-white/[0.08]"
+              className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#0E2F21] border border-white/[0.08] w-full sm:w-auto max-w-full"
             >
               {(
                 [
@@ -657,7 +657,7 @@ export function HistoryView({
       {/* Full 33-Manager All-Time Win List Spreadsheet */}
       <section
         aria-labelledby="win-list-heading"
-        className="rounded-xl bg-[#0D261B] border border-white/[0.08] overflow-hidden"
+        className="rounded-xl bg-[#0D261B] border border-white/[0.08] overflow-hidden min-w-0 w-full max-w-full"
       >
         <div className="px-4 sm:px-6 py-4 border-b border-white/[0.08] space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -743,7 +743,7 @@ export function HistoryView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto w-full max-w-full">
           <table className="w-full text-left border-collapse text-xs min-w-[1180px]">
             <thead>
               <tr className="border-b border-white/[0.08] bg-[#0A1E15] text-[11px] font-medium text-[#94A3B8]">
@@ -863,7 +863,7 @@ export function HistoryView({
       {/* Year-by-Year History Table */}
       <section
         aria-labelledby="history-table-heading"
-        className="rounded-xl bg-[#0D261B] border border-white/[0.08] overflow-hidden"
+        className="rounded-xl bg-[#0D261B] border border-white/[0.08] overflow-hidden min-w-0 w-full max-w-full"
       >
         <div className="px-4 sm:px-6 py-4 border-b border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -878,8 +878,8 @@ export function HistoryView({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 p-1 bg-[#06150E] rounded-lg border border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-3 max-w-full min-w-0">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[#06150E] rounded-lg border border-white/[0.06] max-w-full">
               {(
                 [
                   { id: 'all', label: 'All Seasons' },
@@ -914,7 +914,7 @@ export function HistoryView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto w-full max-w-full">
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
               <tr className="border-b border-white/[0.08] bg-[#0A1E15] text-xs font-medium text-[#94A3B8]">

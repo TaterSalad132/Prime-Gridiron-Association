@@ -21,11 +21,15 @@
     color: #FAF8F2;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
+    overflow-x: clip;
+    max-width: 100%;
     background-color: #082016;
     background-image: radial-gradient(
       ellipse 90% 520px at 50% 0%,

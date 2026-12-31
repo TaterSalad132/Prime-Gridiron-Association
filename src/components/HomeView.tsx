@@ -59,6 +59,14 @@ export function HomeView({
     : null;
   const defendingAvatarIsJacket = isGreenJacketAvatarUrl(defendingChampAvatar);
 
+  const latestNicolettaRow = [...historyRows]
+    .sort((a, b) => b.year - a.year)
+    .find((row) => {
+      if (row.isMemorialTribute) return false;
+      const val = row.lastPlace?.trim().toLowerCase() ?? '';
+      return val.length > 0 && val !== '—' && val !== '-' && val !== 'tbd' && val !== 'in progress';
+    });
+
   return (
     <div className="space-y-10 sm:space-y-14">
       {/* 1. Sunlit Augusta Clubhouse Hero */}
@@ -313,7 +321,17 @@ export function HomeView({
                 The Nicoletta Memorial
               </h3>
               <p className="text-xs sm:text-sm text-[#B7CEC0] mt-1 leading-relaxed">
-                Bright pink glory — Matt vs. Jake square off for 2026 bragging rights.
+                {latestNicolettaRow ? (
+                  <>
+                    {latestNicolettaRow.year} Holder:{' '}
+                    <span className="text-[#FAF8F2] font-medium">
+                      {latestNicolettaRow.lastPlace}
+                    </span>{' '}
+                    — decided in bright pink glory.
+                  </>
+                ) : (
+                  'Bright pink glory awarded each winter to last place.'
+                )}
               </p>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F472B6] mt-2.5">
                 Past Recipients <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

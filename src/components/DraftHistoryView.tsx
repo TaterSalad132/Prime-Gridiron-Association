@@ -257,7 +257,7 @@ export function DraftHistoryView({
             </span>
           </div>
 
-          <div className="flex flex-nowrap gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
+          <div className="flex flex-nowrap gap-3 overflow-x-auto w-full max-w-full pb-2 snap-x snap-mandatory">
             {roundOnePicks.map((pick) => (
               <div
                 key={`r1-${activeDraft.draftId}-${pick.pickNo}`}
@@ -365,8 +365,8 @@ export function DraftHistoryView({
       </section>
 
       {/* Draft Board Table */}
-      <section className="rounded-2xl bg-[#0D261B] border border-white/[0.08] overflow-hidden">
-        <div className="overflow-x-auto max-h-[640px] overflow-y-auto">
+      <section className="rounded-2xl bg-[#0D261B] border border-white/[0.08] overflow-hidden min-w-0 w-full max-w-full">
+        <div className="overflow-x-auto w-full max-w-full max-h-[640px] overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs min-w-[640px]">
             <thead className="sticky top-0 z-10 bg-[#0A1E15] border-b border-white/[0.08]">
               <tr className="text-[11px] text-[#94A3B8]">

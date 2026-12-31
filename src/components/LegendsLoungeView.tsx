@@ -154,7 +154,7 @@ export function LegendsLoungeView({
 
             {/* Single horizontal shelf per induction class (horizontal scroll on narrow mobile, side-by-side on desktop) */}
             <div
-              className="flex flex-nowrap gap-5 sm:gap-7 overflow-x-auto pb-3 snap-x snap-mandatory justify-start md:justify-center"
+              className="flex flex-nowrap gap-5 sm:gap-7 overflow-x-auto w-full max-w-full pb-3 snap-x snap-mandatory justify-start md:justify-center"
               role="list"
               aria-label={`Class of ${year} bronze busts`}
             >
@@ -241,7 +241,7 @@ export function LegendsLoungeView({
             {OWNER_HOF_THRESHOLD}+ pts = Induction
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto w-full max-w-full">
           <table className="w-full text-left border-collapse text-xs min-w-[680px]">
             <thead>
               <tr className="border-b border-white/[0.06] text-[11px] text-[#94A3B8]">

@@ -189,23 +189,27 @@ export function isGreenJacketAvatarUrl(url: string | null | undefined): boolean 
   );
 }
 
+function isPendingChampionLabel(raw: string | undefined | null): boolean {
+  const champ = (raw ?? '').trim().toLowerCase();
+  if (!champ || champ === '—' || champ === '-' || champ === 'n/a') return true;
+  return (
+    champ.includes('in progress') ||
+    champ.includes('tbd') ||
+    champ.includes('pending') ||
+    champ.includes('no season') ||
+    champ.includes('void') ||
+    champ.includes('cancelled') ||
+    champ.includes('canceled') ||
+    /\bvs\.?\b/.test(champ)
+  );
+}
+
 export function getDefendingChampionRow(
   historyRows: SeasonHistoryRow[]
 ): SeasonHistoryRow | undefined {
   return [...historyRows]
     .sort((a, b) => b.year - a.year)
-    .find((row) => {
-      if (row.isMemorialTribute) return false;
-      const champ = row.champion?.trim().toLowerCase() ?? '';
-      return (
-        champ.length > 0 &&
-        champ !== 'in progress' &&
-        champ !== 'tbd' &&
-        champ !== 'no season' &&
-        champ !== '—' &&
-        champ !== '-'
-      );
-    });
+    .find((row) => !row.isMemorialTribute && !isPendingChampionLabel(row.champion));
 }
 
 export function getDefendingChampionManager(
@@ -219,9 +223,25 @@ export function getDefendingChampionManager(
 export function syncDefendingChampionFromHistory(
   historyRows: SeasonHistoryRow[]
 ): string | null {
-  const champ = getDefendingChampionManager(historyRows);
+  const row = getDefendingChampionRow(historyRows);
+  if (!row) {
+    // Keep the current defending champion if history is temporarily empty/incomplete.
+    return activeDefendingChampionId;
+  }
+  const champ = findActiveManagerByIdOrName(row.champion);
   activeDefendingChampionId = champ?.id ?? null;
   return activeDefendingChampionId;
+}
+
+function resolveDefendingChampionId(historyRows?: SeasonHistoryRow[]): string | null {
+  if (!historyRows || historyRows.length === 0) {
+    return activeDefendingChampionId;
+  }
+  const row = getDefendingChampionRow(historyRows);
+  if (!row) {
+    return activeDefendingChampionId;
+  }
+  return findActiveManagerByIdOrName(row.champion)?.id ?? null;
 }
 
 function applyDefendingChampionAvatar(
@@ -241,9 +261,7 @@ export function getEffectiveManagerAvatar(
   manager: ActiveManagerProfile,
   historyRows?: SeasonHistoryRow[]
 ): string {
-  const defendingChampId = historyRows
-    ? getDefendingChampionManager(historyRows)?.id ?? null
-    : activeDefendingChampionId;
+  const defendingChampId = resolveDefendingChampionId(historyRows);
   if (defendingChampId && manager.id === defendingChampId) {
     return (
       manager.greenJacketAvatar ||
@@ -281,7 +299,7 @@ export function resolveCustomManagerAvatarForHistory(
   ...hints: (string | null | undefined)[]
 ): string | null {
   const defendingChampId = historyRows
-    ? getDefendingChampionManager(historyRows)?.id ?? null
+    ? resolveDefendingChampionId(historyRows)
     : undefined;
 
   for (const hint of hints) {
