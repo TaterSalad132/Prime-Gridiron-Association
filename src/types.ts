@@ -34,6 +34,39 @@ export interface HeadToHeadMatchup {
   teamB: MatchupSide | null; // null indicates a bye week
 }
 
+export interface ChampionShowcaseStats {
+  season: number;
+  rosterId?: number;
+  ownerId?: string;
+  name: string;
+  teamName: string;
+  avatarUrl: string | null;
+  wins: number;
+  losses: number;
+  ties: number;
+  avgPoints: number | null;
+  finalScoreLine?: string;
+  titleLabel?: string;
+  isPreview?: boolean;
+}
+
+export interface ChampionshipScoreboard {
+  week: number;
+  season: string;
+  title: string;
+  status: 'live' | 'scheduled' | 'final';
+  teamA: MatchupSide;
+  teamB: MatchupSide;
+  winnerRosterId: number | null;
+  startersScoredA: number;
+  startersTotalA: number;
+  startersScoredB: number;
+  startersTotalB: number;
+  championStats?: ChampionShowcaseStats | null;
+  isLive: boolean;
+  lastUpdatedAt: string;
+}
+
 export interface LeagueSnapshot {
   leagueId: string | null;
   leagueName: string;
@@ -44,6 +77,7 @@ export interface LeagueSnapshot {
   regularSeasonWeeks: number;
   status: string;
   teams: LeagueTeam[];
+  championshipGame?: ChampionshipScoreboard | null;
   isLive: boolean;
   lastSyncedAt: string | null;
 }
@@ -205,6 +239,16 @@ export interface SleeperMatchup {
   custom_points?: number | null;
   starters?: string[];
   starters_points?: number[];
+}
+
+export interface SleeperBracketMatchup {
+  r: number;
+  m: number;
+  t1: number | null;
+  t2: number | null;
+  w: number | null;
+  l: number | null;
+  p?: number;
 }
 
 export type ProposalKind = 'proposal' | 'ballot';

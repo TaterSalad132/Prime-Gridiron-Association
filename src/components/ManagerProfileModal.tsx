@@ -17,7 +17,7 @@ import {
 } from '../data/achievements';
 import {
   getEffectiveManagerAvatar,
-  isGreenJacketAvatarUrl,
+  isDarkBackdropAvatarUrl,
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
@@ -187,7 +187,7 @@ export function ManagerProfileModal({
   if (!manager) return null;
 
   const avatarSrc = getEffectiveManagerAvatar(manager, historyRows);
-  const isGreenJacket = isGreenJacketAvatarUrl(avatarSrc);
+  const isDarkBackdrop = isDarkBackdropAvatarUrl(avatarSrc);
 
   const isAlumni = manager.status === 'retired';
   const showDistinctTeamName =
@@ -212,8 +212,10 @@ export function ManagerProfileModal({
                 src={avatarSrc}
                 alt={`${manager.name} portrait`}
                 referrerPolicy="no-referrer"
-                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover object-top border border-[#E8C15A]/45 shrink-0 ${
-                  isGreenJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
+                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-xl border border-[#E8C15A]/45 shrink-0 ${
+                  isDarkBackdrop
+                    ? 'bg-[#05091E] object-cover object-top'
+                    : 'bg-[#ECE2C8] object-contain p-0.5'
                 }`}
               />
             ) : (

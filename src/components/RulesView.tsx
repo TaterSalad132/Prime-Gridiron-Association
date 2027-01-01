@@ -933,7 +933,7 @@ export function RulesView({
                 The Nicoletta Memorial
               </h3>
               <p className="text-xs sm:text-sm text-[#C8DBD0] mt-1 leading-relaxed">
-                The bright pink league trophy tradition awarded each season to the last-place finisher.
+                Not a sad memorial — a bright pink league meme born in 2019 after Primanti Bros. draft newcomers Corey &amp; Dianna Nicoletta both finished 3–12, spent the year accusing the commish of editing ESPN scores, and quit right before their head-to-head Spicy Chip Challenge toilet bowl. Awarded to last place to honor terrible play and being a good sport about the punishment.
               </p>
             </div>
           </div>

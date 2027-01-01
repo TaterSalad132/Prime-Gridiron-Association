@@ -1,8 +1,11 @@
-import { resolveCustomManagerAvatar } from '../data/managers';
+import { findActiveManagerByIdOrName, resolveCustomManagerAvatar } from '../data/managers';
 import type {
+  ChampionShowcaseStats,
+  ChampionshipScoreboard,
   HeadToHeadMatchup,
   LeagueSnapshot,
   LeagueTeam,
+  SleeperBracketMatchup,
   SleeperLeague,
   SleeperMatchup,
   SleeperNFLState,
@@ -65,17 +68,31 @@ export async function fetchNflState(): Promise<SleeperNFLState> {
   return fetchJson<SleeperNFLState>(`${SLEEPER_BASE}/state/nfl`);
 }
 
+function countStarterProgress(matchup?: SleeperMatchup): { scored: number; total: number } {
+  if (!matchup) return { scored: 0, total: 0 };
+  const starters = (matchup.starters ?? []).filter((id) => Boolean(id && id !== '0'));
+  const points = matchup.starters_points ?? [];
+  const scored = points.filter((pts) => typeof pts === 'number' && Math.abs(pts) > 0.001).length;
+  return {
+    scored,
+    total: starters.length || points.length,
+  };
+}
+
 export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<LeagueSnapshot> {
   const leagueId = rawLeagueId.trim();
   if (!leagueId || !/^\d+$/.test(leagueId)) {
     throw new Error('Sleeper League IDs are numeric (for example, 104829384729182720).');
   }
 
-  const [league, users, rosters, nflState] = await Promise.all([
+  const [league, users, rosters, nflState, winnersBracket] = await Promise.all([
     fetchJson<SleeperLeague>(`${SLEEPER_BASE}/league/${leagueId}`),
     fetchJson<SleeperUser[]>(`${SLEEPER_BASE}/league/${leagueId}/users`),
     fetchJson<SleeperRoster[]>(`${SLEEPER_BASE}/league/${leagueId}/rosters`),
     fetchNflState().catch(() => null),
+    fetchJson<SleeperBracketMatchup[]>(`${SLEEPER_BASE}/league/${leagueId}/winners_bracket`).catch(
+      () => [] as SleeperBracketMatchup[]
+    ),
   ]);
 
   const userMap = new Map<string, SleeperUser>();
@@ -88,6 +105,9 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
     const owner = roster.owner_id ? userMap.get(roster.owner_id) : undefined;
     const customTeamName = owner?.metadata?.team_name?.trim();
     const ownerDisplayName = owner?.display_name?.trim() || `Owner #${roster.roster_id}`;
+    const matchedProfile =
+      (owner?.user_id ? findActiveManagerByIdOrName(owner.user_id) : undefined) ??
+      findActiveManagerByIdOrName(customTeamName || ownerDisplayName);
     const wins = roster.settings?.wins ?? 0;
     const losses = roster.settings?.losses ?? 0;
     const ties = roster.settings?.ties ?? 0;
@@ -95,8 +115,8 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
     return {
       rosterId: roster.roster_id,
       ownerId: roster.owner_id ?? `roster-${roster.roster_id}`,
-      teamName: customTeamName || ownerDisplayName || `Team ${roster.roster_id}`,
-      ownerName: ownerDisplayName,
+      teamName: customTeamName || matchedProfile?.teamName || ownerDisplayName || `Team ${roster.roster_id}`,
+      ownerName: matchedProfile?.name || ownerDisplayName,
       avatarUrl: resolveCustomManagerAvatar(
         customTeamName,
         ownerDisplayName,
@@ -136,18 +156,138 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
     ? Math.max(league.settings.playoff_week_start - 1, 1)
     : 14;
 
+  const season = league.season || nflState?.season || String(new Date().getFullYear());
+  const syncedAt = new Date().toISOString();
+
+  // Resolve Championship Game (live during Championship Weekend, or final once a winner is crowned)
+  let championshipGame: ChampionshipScoreboard | null = null;
+  const champNode =
+    winnersBracket.find((b) => b.p === 1) ??
+    (winnersBracket.length > 0
+      ? [...winnersBracket].sort((a, b) => b.r - a.r)[0]
+      : undefined);
+
+  if (
+    champNode &&
+    typeof champNode.t1 === 'number' &&
+    typeof champNode.t2 === 'number'
+  ) {
+    const playoffStart = league.settings?.playoff_week_start ?? regularSeasonWeeks + 1;
+    const champWeek = Math.min(Math.max(playoffStart + Math.max((champNode.r ?? 1) - 1, 0), 1), 18);
+    const weekMatchups = await fetchJson<SleeperMatchup[]>(
+      `${SLEEPER_BASE}/league/${leagueId}/matchups/${champWeek}`
+    ).catch(() => [] as SleeperMatchup[]);
+
+    const teamByRoster = new Map<number, LeagueTeam>();
+    for (const t of sorted) {
+      teamByRoster.set(t.rosterId, t);
+    }
+
+    const teamA = teamByRoster.get(champNode.t1);
+    const teamB = teamByRoster.get(champNode.t2);
+
+    if (teamA && teamB) {
+      const mA = weekMatchups.find((m) => m.roster_id === champNode.t1);
+      const mB = weekMatchups.find((m) => m.roster_id === champNode.t2);
+      const ptsA = Number((mA?.custom_points ?? mA?.points ?? 0).toFixed(2));
+      const ptsB = Number((mB?.custom_points ?? mB?.points ?? 0).toFixed(2));
+      const progA = countStarterProgress(mA);
+      const progB = countStarterProgress(mB);
+
+      const isFinal =
+        champNode.w !== null ||
+        (league.status === 'complete' && (ptsA > 0 || ptsB > 0));
+      const resolvedWinnerId =
+        champNode.w ??
+        (isFinal ? (ptsA >= ptsB ? teamA.rosterId : teamB.rosterId) : null);
+
+      const status: ChampionshipScoreboard['status'] = isFinal
+        ? 'final'
+        : ptsA > 0 || ptsB > 0
+          ? 'live'
+          : 'scheduled';
+
+      const champTitle =
+        season === '2026'
+          ? 'The Green Jacket Classic XIII'
+          : `${season} Green Jacket Classic`;
+
+      let championStats: ChampionShowcaseStats | null = null;
+      if (isFinal && resolvedWinnerId !== null) {
+        const winnerTeam = resolvedWinnerId === teamA.rosterId ? teamA : teamB;
+        const loserTeam = resolvedWinnerId === teamA.rosterId ? teamB : teamA;
+        const winnerPts = resolvedWinnerId === teamA.rosterId ? ptsA : ptsB;
+        const loserPts = resolvedWinnerId === teamA.rosterId ? ptsB : ptsA;
+
+        // Sleeper roster settings store Regular Season totals only
+        const regGames = winnerTeam.wins + winnerTeam.losses + winnerTeam.ties;
+
+        championStats = {
+          season: Number(season) || new Date().getFullYear(),
+          rosterId: winnerTeam.rosterId,
+          ownerId: winnerTeam.ownerId,
+          name: winnerTeam.ownerName,
+          teamName: winnerTeam.teamName,
+          avatarUrl: winnerTeam.avatarUrl,
+          wins: winnerTeam.wins,
+          losses: winnerTeam.losses,
+          ties: winnerTeam.ties,
+          avgPoints:
+            regGames > 0
+              ? Number((winnerTeam.pointsFor / regGames).toFixed(2))
+              : null,
+          finalScoreLine:
+            winnerPts > 0 || loserPts > 0
+              ? `Defeated ${loserTeam.teamName} ${winnerPts.toFixed(2)} – ${loserPts.toFixed(2)} · Week ${champWeek}`
+              : undefined,
+          titleLabel: `${champTitle} · The Presidents Cup`,
+        };
+      }
+
+      championshipGame = {
+        week: champWeek,
+        season,
+        title: champTitle,
+        status,
+        teamA: {
+          rosterId: teamA.rosterId,
+          team: teamA,
+          points: ptsA,
+          starters: mA?.starters,
+          startersPoints: mA?.starters_points,
+        },
+        teamB: {
+          rosterId: teamB.rosterId,
+          team: teamB,
+          points: ptsB,
+          starters: mB?.starters,
+          startersPoints: mB?.starters_points,
+        },
+        winnerRosterId: resolvedWinnerId,
+        startersScoredA: progA.scored,
+        startersTotalA: progA.total,
+        startersScoredB: progB.scored,
+        startersTotalB: progB.total,
+        championStats,
+        isLive: true,
+        lastUpdatedAt: syncedAt,
+      };
+    }
+  }
+
   return {
     leagueId,
     leagueName: league.name || 'Sleeper Fantasy League',
-    season: league.season || nflState?.season || String(new Date().getFullYear()),
+    season,
     totalRosters: league.total_rosters || sorted.length,
     playoffTeams,
     currentWeek,
     regularSeasonWeeks,
     status: league.status || 'in_season',
     teams: sorted,
+    championshipGame,
     isLive: true,
-    lastSyncedAt: new Date().toISOString(),
+    lastSyncedAt: syncedAt,
   };
 }
 

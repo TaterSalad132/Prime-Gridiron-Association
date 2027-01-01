@@ -18,15 +18,20 @@ export interface ActiveManagerProfile {
 
 export const NATHAN_GREEN_JACKET_AVATAR =
   '/assets/managers/nathan-green-jacket.png';
+export const SIERRA_GREEN_JACKET_AVATAR =
+  '/assets/aistudio/sierra_green_jacket_27cd06e0.png';
 
 // Add each new champion's Green Jacket portrait here (keyed by manager id).
 // The active defending champion automatically wears it everywhere on the site
-// for the entire season they hold the Presidents Cup.
+// for the entire season they hold the Presidents Cup, while the prior champ
+// automatically reverts to their standard avatar.
 export const GREEN_JACKET_AVATAR_BY_MANAGER_ID: Record<string, string> = {
   'nathan-crowther': NATHAN_GREEN_JACKET_AVATAR,
+  'sierra-mauller': SIERRA_GREEN_JACKET_AVATAR,
 };
 
 let activeDefendingChampionId: string | null = 'nathan-crowther';
+let liveCrownedChampionId: string | null = null;
 
 export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
   {
@@ -34,6 +39,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     name: 'Sierra Mauller',
     teamName: 'Idontwannabehere',
     avatar: '/assets/managers/sierra-mauller.png',
+    greenJacketAvatar: SIERRA_GREEN_JACKET_AVATAR,
     badge: '2× Champion',
     winListName: 'Sierra Mauller',
     career: {
@@ -185,8 +191,19 @@ export function isGreenJacketAvatarUrl(url: string | null | undefined): boolean 
   if (!url) return false;
   return (
     url.includes('green-jacket') ||
+    url.includes('green_jacket') ||
     Object.values(GREEN_JACKET_AVATAR_BY_MANAGER_ID).includes(url)
   );
+}
+
+/**
+ * Returns true only for portraits that have a solid dark navy backdrop baked into
+ * the image file (like Nathan's Green Jacket portrait), so transparent cutouts
+ * (like Sierra's Green Jacket portrait) sit cleanly on warm Masters parchment.
+ */
+export function isDarkBackdropAvatarUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return url === NATHAN_GREEN_JACKET_AVATAR || url.includes('nathan-green-jacket');
 }
 
 function isPendingChampionLabel(raw: string | undefined | null): boolean {
@@ -221,8 +238,20 @@ export function getDefendingChampionManager(
 }
 
 export function syncDefendingChampionFromHistory(
-  historyRows: SeasonHistoryRow[]
+  historyRows: SeasonHistoryRow[],
+  liveCrownedQuery?: string | null
 ): string | null {
+  if (liveCrownedQuery) {
+    const liveChamp = findActiveManagerByIdOrName(liveCrownedQuery);
+    liveCrownedChampionId = liveChamp?.id ?? null;
+    if (liveCrownedChampionId) {
+      activeDefendingChampionId = liveCrownedChampionId;
+      return activeDefendingChampionId;
+    }
+  } else {
+    liveCrownedChampionId = null;
+  }
+
   const row = getDefendingChampionRow(historyRows);
   if (!row) {
     // Keep the current defending champion if history is temporarily empty/incomplete.
@@ -234,6 +263,9 @@ export function syncDefendingChampionFromHistory(
 }
 
 function resolveDefendingChampionId(historyRows?: SeasonHistoryRow[]): string | null {
+  if (liveCrownedChampionId) {
+    return liveCrownedChampionId;
+  }
   if (!historyRows || historyRows.length === 0) {
     return activeDefendingChampionId;
   }
@@ -259,10 +291,11 @@ function applyDefendingChampionAvatar(
 
 export function getEffectiveManagerAvatar(
   manager: ActiveManagerProfile,
-  historyRows?: SeasonHistoryRow[]
+  historyRows?: SeasonHistoryRow[],
+  forceGreenJacket = false
 ): string {
   const defendingChampId = resolveDefendingChampionId(historyRows);
-  if (defendingChampId && manager.id === defendingChampId) {
+  if (forceGreenJacket || (defendingChampId && manager.id === defendingChampId)) {
     return (
       manager.greenJacketAvatar ||
       GREEN_JACKET_AVATAR_BY_MANAGER_ID[manager.id] ||
@@ -360,6 +393,12 @@ export function buildProfileFromWinList(row: ManagerCareerRow): ActiveManagerPro
   } else if (lower.includes('michael miller')) {
     badge = '2021 Champion';
     highlights.push('2021 Presidents Cup Champion (White Trash)');
+  } else if (lower.includes('nicoletta')) {
+    badge = 'Namesake · Nicoletta Memorial';
+    highlights.push(
+      'Joined during the 2019 expansion draft at Primanti Bros. in Clarksburg, WV',
+      'Finished 3–12 and quit right before the Spicy Chip Challenge toilet bowl, inspiring The Nicoletta Memorial meme trophy'
+    );
   } else if (row.rings > 0) {
     badge = `${row.rings}× Champion`;
     highlights.push(

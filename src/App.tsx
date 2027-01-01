@@ -47,7 +47,7 @@ import type {
 
 const STORAGE_KEYS = {
   leagueId: 'pga_sleeper_league_id',
-  history: 'pga_history_rows_v8',
+  history: 'pga_history_rows_v9',
   banter: 'pga_banter_posts_v8',
 };
 
@@ -287,8 +287,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    syncDefendingChampionFromHistory(historyRows);
-  }, [historyRows]);
+    const liveChampName =
+      snapshot.championshipGame?.status === 'final' &&
+      snapshot.championshipGame.championStats
+        ? snapshot.championshipGame.championStats.ownerId ||
+          snapshot.championshipGame.championStats.name
+        : null;
+    syncDefendingChampionFromHistory(historyRows, liveChampName);
+  }, [historyRows, snapshot.championshipGame]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -478,6 +484,25 @@ export default function App() {
     loadLeague(savedLeagueId, false).catch(() => {});
   };
 
+  // Gently auto-refresh live championship score every 60s while viewing Home
+  useEffect(() => {
+    if (
+      activeTab !== 'home' ||
+      !savedLeagueId ||
+      !snapshot.championshipGame ||
+      snapshot.championshipGame.status === 'final'
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadLeague(savedLeagueId, false).catch(() => {});
+      }
+    }, 60_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, savedLeagueId, snapshot.championshipGame?.status]);
+
   const handleSaveHistoryRow = (row: SeasonHistoryRow) => {
     setHistoryRows((prev) => {
       const exists = prev.some((item) => item.id === row.id);
@@ -666,8 +691,13 @@ export default function App() {
             snapshot={snapshot}
             historyRows={historyRows}
             latestPost={banterPosts[0]}
+            loadingLeague={loadingLeague}
+            onRefreshLeague={handleRefreshLeague}
             onViewStandings={() => handleSelectTab('standings')}
-            onViewMatchups={() => handleSelectTab('matchups')}
+            onViewMatchups={(week) => {
+              if (typeof week === 'number') setSelectedWeek(week);
+              handleSelectTab('matchups');
+            }}
             onViewHistory={() => handleSelectTab('history')}
             onViewBanter={() => handleOpenZcn('columns')}
             onViewChad={() => handleOpenZcn('chad')}

@@ -6,13 +6,14 @@ import {
   getDefendingChampionManager,
   getDefendingChampionRow,
   getEffectiveManagerAvatar,
-  isGreenJacketAvatarUrl,
+  isDarkBackdropAvatarUrl,
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
   ALL_TIME_YEARS,
   DEFAULT_SLEEPER_LEAGUE_ID,
   NICOLETTA_MEMORIAL_IMAGE,
+  NICOLETTA_MEMORIAL_ORIGIN,
   OFFICIAL_LEADERBOARDS,
   OFFICIAL_WIN_LIST,
   PRESIDENTS_CUP_IMAGE,
@@ -118,7 +119,7 @@ export function HistoryView({
   const defendingChampAvatar = defendingChamp
     ? getEffectiveManagerAvatar(defendingChamp, historyRows)
     : null;
-  const defendingAvatarIsJacket = isGreenJacketAvatarUrl(defendingChampAvatar);
+  const defendingAvatarIsDark = isDarkBackdropAvatarUrl(defendingChampAvatar);
 
   const filteredHistory = useMemo(() => {
     if (filter === 'completed') return sortedHistory.filter((r) => !r.isMemorialTribute);
@@ -360,8 +361,10 @@ export function HistoryView({
                         src={defendingChampAvatar}
                         alt={`${defendingChamp?.name ?? defendingRow.champion} wearing the Green Jacket`}
                         referrerPolicy="no-referrer"
-                        className={`w-12 h-12 rounded-lg object-cover object-top border border-[#D4A843]/45 shrink-0 ${
-                          defendingAvatarIsJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
+                        className={`w-12 h-12 rounded-lg border border-[#D4A843]/45 shrink-0 ${
+                          defendingAvatarIsDark
+                            ? 'bg-[#05091E] object-cover object-top'
+                            : 'bg-[#ECE2C8] object-contain p-0.5'
                         }`}
                       />
                     )}
@@ -431,16 +434,35 @@ export function HistoryView({
               />
 
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5 bg-[#0D261B]">
-                <div>
-                  <p className="text-xs font-medium text-[#F472B6]">
-                    Last-Place Hardware
-                  </p>
-                  <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
-                    The Nicoletta Memorial
-                  </h3>
-                  <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2">
-                    Presented each winter to the club finishing at the bottom of the league table. Held in bright pink infamy for twelve long months before next August&apos;s draft room.
-                  </p>
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs font-medium text-[#F472B6]">
+                      Last-Place Meme Hardware
+                      <span className="mx-2 text-[#475569]" aria-hidden="true">·</span>
+                      <span className="text-[#F9A8D4]">Est. 2019</span>
+                    </p>
+                    <h3 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight mt-1">
+                      The Nicoletta Memorial
+                    </h3>
+                    <p className="text-sm text-[#CBD5E1] leading-relaxed mt-2">
+                      {NICOLETTA_MEMORIAL_ORIGIN.tagline}
+                    </p>
+                  </div>
+
+                  {/* Authentic 2019 Origin Story */}
+                  <div className="border-t border-[#F472B6]/20 pt-3.5 space-y-2">
+                    <p className="text-xs font-semibold text-[#F9A8D4]">
+                      {NICOLETTA_MEMORIAL_ORIGIN.originTitle}
+                    </p>
+                    {NICOLETTA_MEMORIAL_ORIGIN.paragraphs.map((para, idx) => (
+                      <p
+                        key={idx}
+                        className="text-xs sm:text-[13px] text-[#C8DBD0] leading-relaxed"
+                      >
+                        {para}
+                      </p>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Engraved blush plaques */}

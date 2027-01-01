@@ -23,6 +23,17 @@ export const BANTER_STADIUM_IMAGE =
 export const BANTER_FOOTBALL_IMAGE =
   '/src/assets/images/banter_football_turf_1798569859523.jpg';
 
+export const NICOLETTA_MEMORIAL_ORIGIN = {
+  tagline:
+    'A meme trophy honoring terrible fantasy football and being a good sport about the last-place punishment.',
+  originTitle: '2019 Origin · Primanti Bros., Clarksburg, WV',
+  paragraphs: [
+    'Not a sad memorial — a permanent league roast. In 2019, The PGA expanded and invited commissioner Tyler’s coworker Corey Nicoletta and his wife Dianna after hosting an in-person draft at Primanti Bros. in Clarksburg, WV. Everyone agreed before the season on the last-place punishment: the Spicy Chip Challenge.',
+    'Both Corey and Dianna had brutal 3–12 seasons, and nearly every week one or both accused the commissioner of cheating by secretly editing scores — even after being shown that ESPN automatically logs any commissioner score adjustment.',
+    'Right before the final toilet bowl matchup where the two of them would have played each other to decide who had to eat the spicy chip, they both quit to dodge the punishment. Ever since, the bright pink Nicoletta Memorial Trophy goes to last place as a meme honoring piss-poor playing and reminding every manager to be a good sport and take the punishment.',
+  ],
+} as const;
+
 // Official permanent default Sleeper League ID (override optionally via VITE_SLEEPER_LEAGUE_ID)
 export const DEFAULT_SLEEPER_LEAGUE_ID: string =
   (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SLEEPER_LEAGUE_ID
@@ -331,9 +342,10 @@ export const DEFAULT_HISTORY_ROWS: SeasonHistoryRow[] = [
     year: 2019,
     champion: 'Idontwannabehere (Sierra Mauller)',
     runnerUp: 'Taylor Made (Tyler Summerfield)',
-    lastPlace: 'Corey Nicoletta',
+    lastPlace: 'Corey & Dianna Nicoletta',
     regSeasonFirst: 'Taylor Made (Tyler Summerfield · 14-1)',
-    notes: 'First title for Sierra (13-3) · Origin of The Nicoletta Memorial',
+    notes:
+      'First title for Sierra (13-3) · Primanti Bros. draft (Clarksburg, WV); Corey & Dianna both went 3-12 and quit to dodge the Spicy Chip Challenge, birthing The Nicoletta Memorial meme trophy',
   },
   {
     id: '2018',
@@ -1164,7 +1176,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
   },
   {
     rank: 33,
-    name: 'Diana Nicoletta',
+    name: 'Dianna Nicoletta',
     status: 'retired',
     seasons: {
       2019: s('3-12'),

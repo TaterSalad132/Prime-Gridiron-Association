@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, RefreshCw, Trophy } from 'lucide-react';
 import { CHAD_BLITZ_PORTRAIT } from '../data/chadBlitz';
 import {
   ACTIVE_MANAGERS,
+  findActiveManagerByIdOrName,
   getDefendingChampionManager,
   getDefendingChampionRow,
   getEffectiveManagerAvatar,
+  isDarkBackdropAvatarUrl,
   isGreenJacketAvatarUrl,
 } from '../data/managers';
 import {
@@ -17,14 +19,24 @@ import {
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
 import type { ActiveManagerProfile } from '../data/managers';
-import type { BanterPost, LeagueSnapshot, SeasonHistoryRow } from '../types';
+import type {
+  BanterPost,
+  ChampionShowcaseStats,
+  LeagueSnapshot,
+  LeagueTeam,
+  SeasonHistoryRow,
+} from '../types';
+import { ChampionShowcase } from './ChampionShowcase';
+import { TeamAvatar } from './TeamAvatar';
 
 interface HomeViewProps {
   snapshot: LeagueSnapshot;
   historyRows: SeasonHistoryRow[];
   latestPost?: BanterPost;
+  loadingLeague?: boolean;
+  onRefreshLeague?: () => void;
   onViewStandings: () => void;
-  onViewMatchups: () => void;
+  onViewMatchups: (week?: number) => void;
   onViewHistory: () => void;
   onViewBanter: () => void;
   onViewChad: () => void;
@@ -33,10 +45,52 @@ interface HomeViewProps {
   onViewOffseason?: () => void;
 }
 
+function formatTeamRecord(team: LeagueTeam): string {
+  return team.ties > 0
+    ? `${team.wins}-${team.losses}-${team.ties}`
+    : `${team.wins}-${team.losses}`;
+}
+
+function formatSyncTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  try {
+    return new Date(iso).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps the newly crowned champion front-and-center for ~2 months after
+ * Championship Weekend (late December through early March of the following year).
+ */
+function isWithinChampionCelebrationWindow(seasonYear: number, now = new Date()): boolean {
+  const windowStart = new Date(seasonYear, 11, 20, 0, 0, 0); // Dec 20 of seasonYear
+  const windowEnd = new Date(seasonYear + 1, 2, 5, 23, 59, 59); // Mar 5 of seasonYear + 1 (~60 days after Week 17)
+  return now >= windowStart && now <= windowEnd;
+}
+
+function isCompletedChampionName(raw: string | undefined | null): boolean {
+  const val = (raw ?? '').trim().toLowerCase();
+  if (!val || val === '—' || val === '-' || val === 'n/a') return false;
+  return !(
+    val.includes('in progress') ||
+    val.includes('tbd') ||
+    val.includes('pending') ||
+    val.includes('no season') ||
+    val.includes('void')
+  );
+}
+
 export function HomeView({
   snapshot,
   historyRows,
   latestPost,
+  loadingLeague = false,
+  onRefreshLeague,
   onViewStandings,
   onViewMatchups,
   onViewHistory,
@@ -51,13 +105,105 @@ export function HomeView({
   const [cupFailed, setCupFailed] = useState(false);
   const [nicolettaFailed, setNicolettaFailed] = useState(false);
   const [chadFailed, setChadFailed] = useState(false);
+  const [previewSide, setPreviewSide] = useState<'A' | 'B' | null>(null);
+
+  const champGame = snapshot.championshipGame ?? null;
+  const openTeamManager = (team: LeagueTeam) => {
+    const found =
+      findActiveManagerByIdOrName(team.ownerId) ??
+      findActiveManagerByIdOrName(team.ownerName) ??
+      findActiveManagerByIdOrName(team.teamName);
+    if (found) onOpenManager(found);
+  };
+
+  // Automatic 60-day crowned champion showcase (from Sleeper final OR commissioner history entry)
+  const crownedChampion = useMemo<ChampionShowcaseStats | null>(() => {
+    if (
+      champGame?.status === 'final' &&
+      champGame.championStats &&
+      isWithinChampionCelebrationWindow(champGame.championStats.season)
+    ) {
+      return champGame.championStats;
+    }
+
+    const seasonNum = Number(snapshot.season) || new Date().getFullYear();
+    const currentRow = historyRows.find(
+      (r) => r.year === seasonNum && !r.isMemorialTribute && isCompletedChampionName(r.champion)
+    );
+    if (currentRow && isWithinChampionCelebrationWindow(currentRow.year)) {
+      const matchedProfile = findActiveManagerByIdOrName(currentRow.champion);
+      const matchedTeam = snapshot.teams.find((t) => {
+        const prof =
+          findActiveManagerByIdOrName(t.ownerId) ??
+          findActiveManagerByIdOrName(t.ownerName) ??
+          findActiveManagerByIdOrName(t.teamName);
+        if (matchedProfile && prof) return matchedProfile.id === prof.id;
+        return currentRow.champion.toLowerCase().includes(t.teamName.toLowerCase());
+      });
+      const games = matchedTeam
+        ? matchedTeam.wins + matchedTeam.losses + matchedTeam.ties
+        : 0;
+      return {
+        season: currentRow.year,
+        ownerId: matchedTeam?.ownerId ?? matchedProfile?.id,
+        name: matchedProfile?.name || currentRow.champion,
+        teamName: matchedTeam?.teamName || matchedProfile?.teamName || currentRow.champion,
+        avatarUrl: matchedTeam?.avatarUrl ?? matchedProfile?.avatar ?? null,
+        wins: matchedTeam?.wins ?? 0,
+        losses: matchedTeam?.losses ?? 0,
+        ties: matchedTeam?.ties ?? 0,
+        avgPoints:
+          matchedTeam && games > 0
+            ? Number((matchedTeam.pointsFor / games).toFixed(2))
+            : null,
+        finalScoreLine:
+          currentRow.runnerUp && isCompletedChampionName(currentRow.runnerUp)
+            ? `Defeated ${currentRow.runnerUp} · ${currentRow.year} Presidents Cup`
+            : undefined,
+        titleLabel:
+          currentRow.year === 2026
+            ? 'The Green Jacket Classic XIII · The Presidents Cup'
+            : `${currentRow.year} Green Jacket Classic · The Presidents Cup`,
+      };
+    }
+
+    return null;
+  }, [champGame, historyRows, snapshot.season, snapshot.teams]);
+
+  // Preview payload while Championship Weekend is still in progress
+  const previewChampion = useMemo<ChampionShowcaseStats | null>(() => {
+    if (!previewSide || !champGame) return null;
+    const chosen = previewSide === 'A' ? champGame.teamA : champGame.teamB;
+    const opponent = previewSide === 'A' ? champGame.teamB : champGame.teamA;
+    const regGames = chosen.team.wins + chosen.team.losses + chosen.team.ties;
+    const avgPts =
+      regGames > 0 ? Number((chosen.team.pointsFor / regGames).toFixed(2)) : null;
+
+    return {
+      season: Number(champGame.season) || new Date().getFullYear(),
+      rosterId: chosen.rosterId,
+      ownerId: chosen.team.ownerId,
+      name: chosen.team.ownerName,
+      teamName: chosen.team.teamName,
+      avatarUrl: chosen.team.avatarUrl,
+      wins: chosen.team.wins,
+      losses: chosen.team.losses,
+      ties: chosen.team.ties,
+      avgPoints: avgPts,
+      finalScoreLine: `Preview · ${chosen.team.teamName} vs. ${opponent.team.teamName} (${chosen.points.toFixed(2)} – ${opponent.points.toFixed(2)} in Week ${champGame.week})`,
+      titleLabel: `${champGame.title} · The Presidents Cup`,
+      isPreview: true,
+    };
+  }, [previewSide, champGame]);
+
+  const activeShowcase = crownedChampion ?? previewChampion;
 
   const defendingRow = getDefendingChampionRow(historyRows);
   const defendingChamp = getDefendingChampionManager(historyRows);
   const defendingChampAvatar = defendingChamp
     ? getEffectiveManagerAvatar(defendingChamp, historyRows)
     : null;
-  const defendingAvatarIsJacket = isGreenJacketAvatarUrl(defendingChampAvatar);
+  const defendingAvatarIsDark = isDarkBackdropAvatarUrl(defendingChampAvatar);
 
   const latestNicolettaRow = [...historyRows]
     .sort((a, b) => b.year - a.year)
@@ -67,8 +213,279 @@ export function HomeView({
       return val.length > 0 && val !== '—' && val !== '-' && val !== 'tbd' && val !== 'in progress';
     });
 
+  const champSyncLabel = formatSyncTime(champGame?.lastUpdatedAt ?? snapshot.lastSyncedAt);
+
   return (
-    <div className="space-y-10 sm:space-y-14">
+    <div className="space-y-8 sm:space-y-12">
+      {/* 0. Crowned Champion Super Bowl Showcase (auto-active for ~2 months) OR Live Championship Scoreboard */}
+      {activeShowcase ? (
+        <ChampionShowcase
+          champion={activeShowcase}
+          historyRows={historyRows}
+          onOpenManager={onOpenManager}
+          onViewHistory={onViewHistory}
+          onViewMatchups={
+            champGame ? () => onViewMatchups(champGame.week) : undefined
+          }
+          onExitPreview={
+            activeShowcase.isPreview ? () => setPreviewSide(null) : undefined
+          }
+          onSwapPreviewFinalist={
+            activeShowcase.isPreview && champGame
+              ? () => setPreviewSide((prev) => (prev === 'A' ? 'B' : 'A'))
+              : undefined
+          }
+          swapLabel={
+            activeShowcase.isPreview && champGame
+              ? `Preview ${previewSide === 'A' ? champGame.teamB.team.teamName : champGame.teamA.team.teamName}`
+              : undefined
+          }
+        />
+      ) : champGame && champGame.status !== 'final' ? (
+        (() => {
+          const { teamA, teamB } = champGame;
+          const totalPts = teamA.points + teamB.points;
+          const hasScore = totalPts > 0;
+          const aLeads = hasScore && teamA.points > teamB.points;
+          const bLeads = hasScore && teamB.points > teamA.points;
+          const margin = Math.abs(teamA.points - teamB.points);
+          const shareA = hasScore ? Math.min(Math.max((teamA.points / totalPts) * 100, 6), 94) : 50;
+          const statusLabel =
+            champGame.status === 'live' ? 'In Progress' : 'Kickoff Pending';
+
+          return (
+            <section
+              aria-label="Championship Game Live Scoreboard"
+              className="rounded-2xl overflow-hidden bg-[#0A2419] border border-[#D4A843]/40 shadow-[0_18px_44px_rgba(0,0,0,0.38)]"
+            >
+              {/* Top Broadcast Strip */}
+              <div className="px-5 sm:px-6 py-3 bg-[#071A12] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-semibold text-[#F3D37A]">
+                    {champGame.title}
+                  </span>
+                  <span className="text-[#4E705D]" aria-hidden="true">·</span>
+                  <span className="text-[#C8DBD0] font-mono tabular-nums">
+                    Week {champGame.week}
+                  </span>
+                  <span className="text-[#4E705D]" aria-hidden="true">·</span>
+                  <span
+                    className={
+                      champGame.status === 'live'
+                        ? 'font-semibold text-[#4ADE80]'
+                        : 'text-[#9CB8A8]'
+                    }
+                  >
+                    {statusLabel}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3.5 shrink-0">
+                  {champSyncLabel && (
+                    <span className="hidden lg:inline text-[11px] font-mono tabular-nums text-[#83A492]">
+                      Updated {champSyncLabel}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSide(bLeads ? 'B' : 'A')}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E8C15A] hover:text-[#FAF8F2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+                    Preview Champion
+                  </button>
+                  {onRefreshLeague && (
+                    <button
+                      type="button"
+                      onClick={onRefreshLeague}
+                      disabled={loadingLeague}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C8DBD0] hover:text-[#FAF8F2] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      aria-label="Refresh championship score"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${loadingLeague ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      Refresh
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onViewMatchups(champGame.week)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#F3D37A] hover:text-[#FAF8F2] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Week {champGame.week} Matchups
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Main Head-to-Head Scoreboard */}
+              <div className="px-5 sm:px-7 py-5 sm:py-6">
+                <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-5 md:gap-7">
+                  {/* Team A */}
+                  <div className="flex items-center justify-between gap-4">
+                    <button
+                      type="button"
+                      onClick={() => openTeamManager(teamA.team)}
+                      className="flex items-center gap-3.5 min-w-0 text-left group cursor-pointer"
+                    >
+                      <TeamAvatar
+                        name={teamA.team.teamName}
+                        avatarUrl={teamA.team.avatarUrl}
+                        historyRows={historyRows}
+                        size="lg"
+                        accent={aLeads ? 'emerald' : 'gold'}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-display text-2xl sm:text-[26px] font-bold text-[#FAF8F2] group-hover:text-[#F3D37A] transition-colors truncate leading-tight">
+                          {teamA.team.teamName}
+                        </p>
+                        <p className="text-xs text-[#9CB8A8] truncate mt-0.5">
+                          {teamA.team.ownerName}
+                          <span className="mx-1.5 text-[#4E705D]" aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            #{teamA.team.playoffSeed} · {formatTeamRecord(teamA.team)}
+                          </span>
+                        </p>
+                        {champGame.startersTotalA > 0 && (
+                          <p className="text-[11px] font-mono tabular-nums text-[#7FA390] mt-0.5">
+                            {champGame.startersScoredA}/{champGame.startersTotalA} starters scored
+                          </p>
+                        )}
+                      </div>
+                    </button>
+
+                    <p
+                      className={`font-mono text-4xl sm:text-5xl font-bold tabular-nums tracking-tight shrink-0 ${
+                        aLeads
+                          ? 'text-[#4ADE80]'
+                          : bLeads
+                            ? 'text-[#9CB8A8]'
+                            : 'text-[#FAF8F2]'
+                      }`}
+                    >
+                      {teamA.points.toFixed(2)}
+                    </p>
+                  </div>
+
+                  {/* Center Divider & Lead Readout */}
+                  <div className="flex md:flex-col items-center justify-between md:justify-center gap-1 py-2 md:py-0 border-y md:border-y-0 border-white/[0.08] md:px-2 text-center">
+                    <span className="font-display text-base sm:text-lg font-bold text-[#6E927E] tracking-wide">
+                      VS
+                    </span>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-[#F3D37A] whitespace-nowrap">
+                      {!hasScore
+                        ? 'Presidents Cup'
+                        : margin === 0
+                          ? 'Tied Game'
+                          : `${aLeads ? teamA.team.teamName : teamB.team.teamName} +${margin.toFixed(2)}`}
+                    </span>
+                  </div>
+
+                  {/* Team B (mirrored on desktop so scores sit inside) */}
+                  <div className="flex items-center justify-between md:flex-row-reverse gap-4">
+                    <button
+                      type="button"
+                      onClick={() => openTeamManager(teamB.team)}
+                      className="flex items-center md:flex-row-reverse gap-3.5 min-w-0 text-left md:text-right group cursor-pointer"
+                    >
+                      <TeamAvatar
+                        name={teamB.team.teamName}
+                        avatarUrl={teamB.team.avatarUrl}
+                        historyRows={historyRows}
+                        size="lg"
+                        accent={bLeads ? 'emerald' : 'gold'}
+                      />
+                      <div className="min-w-0">
+                        <p className="font-display text-2xl sm:text-[26px] font-bold text-[#FAF8F2] group-hover:text-[#F3D37A] transition-colors truncate leading-tight">
+                          {teamB.team.teamName}
+                        </p>
+                        <p className="text-xs text-[#9CB8A8] truncate mt-0.5">
+                          {teamB.team.ownerName}
+                          <span className="mx-1.5 text-[#4E705D]" aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">
+                            #{teamB.team.playoffSeed} · {formatTeamRecord(teamB.team)}
+                          </span>
+                        </p>
+                        {champGame.startersTotalB > 0 && (
+                          <p className="text-[11px] font-mono tabular-nums text-[#7FA390] mt-0.5">
+                            {champGame.startersScoredB}/{champGame.startersTotalB} starters scored
+                          </p>
+                        )}
+                      </div>
+                    </button>
+
+                    <p
+                      className={`font-mono text-4xl sm:text-5xl font-bold tabular-nums tracking-tight shrink-0 ${
+                        bLeads
+                          ? 'text-[#4ADE80]'
+                          : aLeads
+                            ? 'text-[#9CB8A8]'
+                            : 'text-[#FAF8F2]'
+                      }`}
+                    >
+                      {teamB.points.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Head-to-Head Momentum Bar */}
+                <div className="mt-5 pt-3.5 border-t border-white/[0.07]">
+                  <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden flex">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        aLeads ? 'bg-[#10B981]' : bLeads ? 'bg-[#4E705D]' : 'bg-[#D4A843]'
+                      }`}
+                      style={{ width: `${shareA}%` }}
+                    />
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        bLeads ? 'bg-[#10B981]' : aLeads ? 'bg-[#4E705D]' : 'bg-[#D4A843]/60'
+                      }`}
+                      style={{ width: `${100 - shareA}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })()
+      ) : loadingLeague ? (
+        <section
+          aria-label="Loading championship scoreboard"
+          className="rounded-2xl overflow-hidden bg-[#0A2419] border border-[#D4A843]/30 animate-pulse"
+        >
+          <div className="px-5 sm:px-6 py-3 bg-[#071A12] border-b border-white/[0.08] flex items-center justify-between">
+            <div className="h-3.5 w-56 bg-white/10 rounded" />
+            <div className="h-3.5 w-32 bg-white/10 rounded" />
+          </div>
+          <div className="px-5 sm:px-7 py-6 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-6">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-lg bg-white/10" />
+                <div className="space-y-2">
+                  <div className="h-5 w-36 bg-white/10 rounded" />
+                  <div className="h-3 w-24 bg-white/5 rounded" />
+                </div>
+              </div>
+              <div className="h-10 w-24 bg-white/10 rounded" />
+            </div>
+            <div className="h-6 w-16 mx-auto bg-white/10 rounded" />
+            <div className="flex items-center justify-between md:flex-row-reverse gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-lg bg-white/10" />
+                <div className="space-y-2">
+                  <div className="h-5 w-32 bg-white/10 rounded" />
+                  <div className="h-3 w-24 bg-white/5 rounded" />
+                </div>
+              </div>
+              <div className="h-10 w-24 bg-white/10 rounded" />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* 1. Sunlit Augusta Clubhouse Hero */}
       <section className="relative rounded-2xl overflow-hidden border border-[#D4A843]/30 bg-[#0C2E20] shadow-[0_24px_60px_rgba(0,0,0,0.42)]">
         {!heroFailed && (
@@ -89,7 +506,7 @@ export function HomeView({
           className="absolute inset-0 bg-gradient-to-t from-[#051F14]/82 via-transparent to-[#051F14]/20"
         />
 
-        <div className="relative z-10 px-6 sm:px-10 lg:px-14 py-14 sm:py-20 lg:py-24 max-w-3xl">
+        <div className="relative z-10 px-6 sm:px-10 lg:px-14 py-10 sm:py-14 lg:py-16 max-w-3xl">
           <div className="flex items-center gap-3.5 mb-6">
             <span className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-[#05091E] border border-[#D4A843]/50 shadow-lg shrink-0 flex items-center justify-center">
               <img
@@ -241,7 +658,7 @@ export function HomeView({
               </button>
               <button
                 type="button"
-                onClick={onViewMatchups}
+                onClick={() => onViewMatchups(champGame?.week)}
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-[#FAF8F2] hover:text-[#F3D37A] transition-colors whitespace-nowrap cursor-pointer"
               >
                 View Matchups <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -288,7 +705,7 @@ export function HomeView({
                     alt={`${defendingChamp?.name ?? 'Defending champion'} wearing the PGA Green Jacket`}
                     referrerPolicy="no-referrer"
                     className={`w-8 h-8 rounded-full object-cover object-top border border-[#E8C15A]/50 shrink-0 ${
-                      defendingAvatarIsJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8]'
+                      defendingAvatarIsDark ? 'bg-[#05091E] object-cover object-top' : 'bg-[#ECE2C8] object-contain'
                     }`}
                   />
                 )}
@@ -316,7 +733,9 @@ export function HomeView({
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[#F472B6]">League Tradition</p>
+              <p className="text-xs font-medium text-[#F472B6]">
+                Last-Place Meme Trophy · Est. 2019
+              </p>
               <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#FAF8F2] mt-0.5">
                 The Nicoletta Memorial
               </h3>
@@ -327,14 +746,14 @@ export function HomeView({
                     <span className="text-[#FAF8F2] font-medium">
                       {latestNicolettaRow.lastPlace}
                     </span>{' '}
-                    — decided in bright pink glory.
+                    — a league meme honoring 2019&apos;s 3–12 quitters &amp; owning up to the punishment.
                   </>
                 ) : (
-                  'Bright pink glory awarded each winter to last place.'
+                  'A bright pink meme trophy honoring piss-poor play and being a good sport about the punishment.'
                 )}
               </p>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#F472B6] mt-2.5">
-                Past Recipients <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                2019 Origin &amp; Recipients <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </span>
             </div>
           </button>
@@ -365,6 +784,7 @@ export function HomeView({
           {ACTIVE_MANAGERS.map((mgr) => {
             const avatarSrc = getEffectiveManagerAvatar(mgr, historyRows);
             const isGreenJacket = isGreenJacketAvatarUrl(avatarSrc);
+            const isDarkBackdrop = isDarkBackdropAvatarUrl(avatarSrc);
             const isDefendingChamp = defendingChamp?.id === mgr.id;
             return (
               <button
@@ -379,7 +799,7 @@ export function HomeView({
               >
                 <div
                   className={`aspect-square w-full overflow-hidden ${
-                    isGreenJacket ? 'bg-[#05091E]' : 'bg-[#ECE2C8] p-1.5'
+                    isDarkBackdrop ? 'bg-[#05091E]' : 'bg-[#ECE2C8] p-1.5'
                   }`}
                 >
                   <img
@@ -389,7 +809,7 @@ export function HomeView({
                     }`}
                     referrerPolicy="no-referrer"
                     className={`w-full h-full group-hover:scale-[1.04] transition-transform duration-200 ${
-                      isGreenJacket ? 'object-cover object-top' : 'object-contain'
+                      isDarkBackdrop ? 'object-cover object-top' : 'object-contain'
                     }`}
                   />
                 </div>

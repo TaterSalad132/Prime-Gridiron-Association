@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  isDarkBackdropAvatarUrl,
   isGreenJacketAvatarUrl,
   resolveCustomManagerAvatarForHistory,
 } from '../data/managers';
@@ -48,16 +49,19 @@ export function TeamAvatar({
 
   if (safeUrl && !failed) {
     const isGreenJacket = isGreenJacketAvatarUrl(safeUrl);
+    const isDarkBackdrop = isDarkBackdropAvatarUrl(safeUrl);
     return (
       <img
         src={safeUrl}
         alt={`${name} avatar`}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={`${SIZE_CLASSES[size]} rounded-lg object-cover object-top border shrink-0 ${
-          isGreenJacket
-            ? 'border-[#E8C15A]/55 bg-[#05091E]'
-            : 'border-[#D4A843]/25 bg-[#ECE2C8]'
+        className={`${SIZE_CLASSES[size]} rounded-lg border shrink-0 ${
+          isGreenJacket ? 'border-[#E8C15A]/55' : 'border-[#D4A843]/25'
+        } ${
+          isDarkBackdrop
+            ? 'bg-[#05091E] object-cover object-top'
+            : 'bg-[#ECE2C8] object-contain p-0.5'
         }`}
       />
     );
