@@ -67,6 +67,22 @@ export interface ChampionshipScoreboard {
   lastUpdatedAt: string;
 }
 
+export interface SleeperTradedPick {
+  season: string;
+  round: number;
+  roster_id: number;
+  previous_owner_id: number;
+  owner_id: number;
+}
+
+export interface ThirdPlaceScoreboard {
+  week: number;
+  status: 'live' | 'scheduled' | 'final';
+  teamA: MatchupSide;
+  teamB: MatchupSide;
+  winnerRosterId: number | null;
+}
+
 export interface LeagueSnapshot {
   leagueId: string | null;
   leagueName: string;
@@ -78,6 +94,10 @@ export interface LeagueSnapshot {
   status: string;
   teams: LeagueTeam[];
   championshipGame?: ChampionshipScoreboard | null;
+  thirdPlaceGame?: ThirdPlaceScoreboard | null;
+  winnersBracket?: SleeperBracketMatchup[];
+  losersBracket?: SleeperBracketMatchup[];
+  tradedPicks?: SleeperTradedPick[];
   isLive: boolean;
   lastSyncedAt: string | null;
 }

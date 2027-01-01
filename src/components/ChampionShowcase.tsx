@@ -376,7 +376,7 @@ export function ChampionShowcase({
                 The Presidents Cup
               </p>
               <p className="text-[11px] text-[#9CB8A8] mt-0.5">
-                Professional Gridiron Association
+                Prime Gridiron Association
               </p>
             </div>
           </div>

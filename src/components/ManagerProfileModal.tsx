@@ -21,16 +21,24 @@ import {
   type ActiveManagerProfile,
 } from '../data/managers';
 import {
+  getManagerMotyAwards,
+  getManagerRookieOfTheYear,
+  type CalculatedMotySeason,
+} from '../data/legends';
+import {
   ALL_TIME_YEARS,
+  MOTY_TROPHY_IMAGE,
   NICOLETTA_MEMORIAL_IMAGE,
   OFFICIAL_WIN_LIST,
   PRESIDENTS_CUP_IMAGE,
+  ROTY_TROPHY_IMAGE,
 } from '../data/mockLeague';
 import type { SeasonHistoryRow } from '../types';
 
 interface ManagerProfileModalProps {
   manager: ActiveManagerProfile | null;
   historyRows: SeasonHistoryRow[];
+  calculatedMotySeasons?: CalculatedMotySeason[];
   onClose: () => void;
 }
 
@@ -113,6 +121,7 @@ const MEDAL_STYLES: Record<MedalTone, { border: string; icon: string; title: str
 export function ManagerProfileModal({
   manager,
   historyRows,
+  calculatedMotySeasons = [],
   onClose,
 }: ManagerProfileModalProps) {
   useEffect(() => {
@@ -172,6 +181,16 @@ export function ManagerProfileModal({
     }));
   }, [winListRow]);
 
+  const rotyAward = useMemo(() => {
+    if (!winListRow) return undefined;
+    return getManagerRookieOfTheYear(winListRow.name, historyRows);
+  }, [winListRow, historyRows]);
+
+  const motyAwards = useMemo(() => {
+    if (!winListRow) return [];
+    return getManagerMotyAwards(winListRow.name, historyRows, calculatedMotySeasons);
+  }, [winListRow, historyRows, calculatedMotySeasons]);
+
   const medals = useMemo(() => {
     if (!manager) return [];
     return computeManagerMedals(
@@ -180,9 +199,18 @@ export function ManagerProfileModal({
       historyRows,
       championships.length,
       regSeasonChamps.length,
-      lastPlaces.length
+      lastPlaces.length,
+      calculatedMotySeasons
     );
-  }, [manager, winListRow, historyRows, championships.length, regSeasonChamps.length, lastPlaces.length]);
+  }, [
+    manager,
+    winListRow,
+    historyRows,
+    championships.length,
+    regSeasonChamps.length,
+    lastPlaces.length,
+    calculatedMotySeasons,
+  ]);
 
   if (!manager) return null;
 
@@ -244,12 +272,28 @@ export function ManagerProfileModal({
               </h2>
               <p className="text-xs sm:text-sm text-[#B7CEC0] truncate">
                 {showDistinctTeamName ? manager.name : isAlumni ? 'Former PGA Manager' : manager.name}
-                {winListRow && (
-                  <>
-                    <span className="mx-2 text-[#6E927E]" aria-hidden="true">·</span>
-                    {winListRow.exp} {winListRow.exp === 1 ? 'Season' : 'Seasons'} in The PGA
-                  </>
-                )}
+                {seasonTimeline.length > 0 && (() => {
+                  const firstYr = seasonTimeline[0].year;
+                  const lastYr = seasonTimeline[seasonTimeline.length - 1].year;
+                  const count = seasonTimeline.length;
+                  const tenureLabel = isAlumni
+                    ? firstYr === lastYr
+                      ? `${firstYr}`
+                      : `${firstYr}–${lastYr}`
+                    : count === 1
+                      ? `Joined ${firstYr}`
+                      : `Since ${firstYr}`;
+                  return (
+                    <>
+                      <span className="mx-2 text-[#6E927E]" aria-hidden="true">·</span>
+                      <span className="tabular-nums">{tenureLabel}</span>
+                      <span className="mx-2 text-[#6E927E]" aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        {count} {count === 1 ? 'Season' : 'Seasons'}
+                      </span>
+                    </>
+                  );
+                })()}
               </p>
             </div>
           </div>
@@ -309,8 +353,8 @@ export function ManagerProfileModal({
                 Personal Trophy Shelf
               </h3>
               <span className="text-[11px] font-mono text-[#9CB8A8] tabular-nums">
-                {championships.length + lastPlaces.length + regSeasonChamps.length}{' '}
-                {championships.length + lastPlaces.length + regSeasonChamps.length === 1
+                {championships.length + motyAwards.length + (rotyAward ? 1 : 0) + lastPlaces.length + regSeasonChamps.length}{' '}
+                {championships.length + motyAwards.length + (rotyAward ? 1 : 0) + lastPlaces.length + regSeasonChamps.length === 1
                   ? 'Honor'
                   : 'Honors'}
               </span>
@@ -318,58 +362,95 @@ export function ManagerProfileModal({
 
             <div className="rounded-xl bg-[radial-gradient(ellipse_at_top,_rgba(232,193,90,0.09)_0%,_rgba(9,29,20,0.98)_70%)] border border-[#D4A843]/30 overflow-hidden">
               {championships.length === 0 &&
-              lastPlaces.length === 0 &&
-              regSeasonChamps.length === 0 ? (
+              motyAwards.length === 0 &&
+              !rotyAward &&
+              lastPlaces.length === 0 ? (
                 <div className="px-5 py-7 text-center text-xs text-[#9CB8A8]">
-                  Shelf is polished and waiting for its first PGA hardware.
+                  Shelf is polished and waiting for its first PGA trophy.
                 </div>
               ) : (
-                <div className="px-5 pt-5 pb-3 flex flex-wrap items-end justify-center sm:justify-start gap-5 sm:gap-6 min-h-[118px]">
-                  {championships.map((c) => (
-                    <div key={`cup-${c.year}`} className="flex flex-col items-center gap-1.5 w-16">
-                      <img
-                        src={PRESIDENTS_CUP_IMAGE}
-                        alt={`${c.year} Presidents Cup`}
-                        referrerPolicy="no-referrer"
-                        className="w-12 h-14 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]"
-                      />
-                      <span className="px-2 py-0.5 rounded-sm bg-[#2A1E10] border border-[#D4A843]/55 font-mono text-[10px] font-bold text-[#FDE68A] tabular-nums leading-tight">
-                        {c.year}
-                      </span>
+                <div className="px-5 pt-5 pb-4 grid grid-cols-2 sm:flex sm:flex-wrap sm:items-start sm:justify-start gap-4 sm:gap-5">
+                  {championships.length > 0 && (
+                    <div className="flex flex-col items-center text-center sm:w-[138px]">
+                      <div className="w-[72px] h-[78px] flex items-center justify-center">
+                        <img
+                          src={PRESIDENTS_CUP_IMAGE}
+                          alt="The Presidents Cup trophy"
+                          referrerPolicy="no-referrer"
+                          className="max-w-full max-h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.6)]"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs font-bold text-[#FDE68A] tracking-tight whitespace-nowrap">
+                        {championships.length > 1
+                          ? `${championships.length}× Champion`
+                          : 'Champion'}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[#C8DBD0] tabular-nums">
+                        {championships.map((c) => c.year).join(', ')}
+                      </p>
                     </div>
-                  ))}
+                  )}
 
-                  {lastPlaces.map((l) => (
-                    <div key={`nic-${l.year}`} className="flex flex-col items-center gap-1.5 w-16">
-                      <div className="w-12 h-14 rounded-lg bg-[#FFE2FB] p-1 flex items-center justify-center shadow-[0_6px_12px_rgba(0,0,0,0.45)] border border-[#F472B6]/45">
+                  {motyAwards.length > 0 && (
+                    <div className="flex flex-col items-center text-center sm:w-[138px]">
+                      <div className="w-[72px] h-[78px] flex items-center justify-center">
+                        <img
+                          src={MOTY_TROPHY_IMAGE}
+                          alt="PGA Manager of the Year trophy"
+                          referrerPolicy="no-referrer"
+                          className="max-w-full max-h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.6)]"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs font-bold text-[#A7F3D0] tracking-tight whitespace-nowrap">
+                        {motyAwards.length > 1
+                          ? `${motyAwards.length}× MOTY`
+                          : 'Manager of the Year'}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[#C8DBD0] tabular-nums">
+                        {motyAwards.map((m) => m.year).join(', ')}
+                      </p>
+                    </div>
+                  )}
+
+                  {rotyAward && (
+                    <div className="flex flex-col items-center text-center sm:w-[138px]">
+                      <div className="w-[72px] h-[78px] flex items-center justify-center">
+                        <img
+                          src={ROTY_TROPHY_IMAGE}
+                          alt="PGA Rookie of the Year trophy"
+                          referrerPolicy="no-referrer"
+                          className="max-w-full max-h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.6)]"
+                        />
+                      </div>
+                      <p className="mt-2 text-xs font-bold text-[#FDE68A] tracking-tight whitespace-nowrap">
+                        Rookie of the Year
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[#C8DBD0] tabular-nums">
+                        {rotyAward.year}
+                      </p>
+                    </div>
+                  )}
+
+                  {lastPlaces.length > 0 && (
+                    <div className="flex flex-col items-center text-center sm:w-[138px]">
+                      <div className="w-[72px] h-[78px] rounded-lg bg-[#FFE2FB] border border-[#F472B6]/45 p-1 flex items-center justify-center shadow-[0_8px_14px_rgba(0,0,0,0.45)]">
                         <img
                           src={NICOLETTA_MEMORIAL_IMAGE}
-                          alt={`${l.year} Nicoletta Memorial`}
+                          alt="The Nicoletta Memorial trophy"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <span className="px-2 py-0.5 rounded-sm bg-[#3B122A] border border-[#F472B6]/55 font-mono text-[10px] font-bold text-[#FBCFE8] tabular-nums leading-tight">
-                        {l.year}
-                      </span>
+                      <p className="mt-2 text-xs font-bold text-[#FBCFE8] tracking-tight whitespace-nowrap">
+                        {lastPlaces.length > 1
+                          ? `${lastPlaces.length}× Nicoletta`
+                          : 'Nicoletta'}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-[#F9A8D4]/90 tabular-nums">
+                        {lastPlaces.map((l) => l.year).join(', ')}
+                      </p>
                     </div>
-                  ))}
-
-                  {regSeasonChamps.map((rs) => (
-                    <div key={`rs-${rs.year}`} className="flex flex-col items-center gap-1.5 w-16">
-                      <div className="w-11 h-12 rounded-md bg-gradient-to-b from-[#17402E] to-[#0A2016] border border-[#E8C15A]/45 flex flex-col items-center justify-center shadow-[0_6px_12px_rgba(0,0,0,0.45)]">
-                        <span className="font-display text-lg font-bold text-[#F3D37A] leading-none">
-                          #1
-                        </span>
-                        <span className="text-[8px] uppercase tracking-wider text-[#C8DBD0] mt-0.5">
-                          Seed
-                        </span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-sm bg-[#10291D] border border-[#34D399]/40 font-mono text-[10px] font-semibold text-[#A7F3D0] tabular-nums leading-tight">
-                        {rs.year}
-                      </span>
-                    </div>
-                  ))}
+                  )}
                 </div>
               )}
 
@@ -378,6 +459,18 @@ export function ManagerProfileModal({
                 aria-hidden="true"
                 className="h-3 w-full bg-gradient-to-b from-[#6B4A26] via-[#432D17] to-[#24180B] border-t border-[#E8C15A]/35"
               />
+
+              {/* Compact Regular Season #1 Seeds ledger line beneath the trophy shelf */}
+              {regSeasonChamps.length > 0 && (
+                <div className="px-4 sm:px-5 py-2.5 bg-[#071A11] border-t border-white/[0.06] flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[11px]">
+                  <span className="font-semibold text-[#A7F3D0] whitespace-nowrap">
+                    Regular Season #1 Seed{regSeasonChamps.length > 1 ? `s (${regSeasonChamps.length}×)` : ''}
+                  </span>
+                  <span className="font-mono text-[#C8DBD0] tabular-nums">
+                    {regSeasonChamps.map((rs) => rs.year).join(', ')}
+                  </span>
+                </div>
+              )}
             </div>
           </section>
 
@@ -428,6 +521,27 @@ export function ManagerProfileModal({
                   <span>{line}</span>
                 </li>
               ))}
+              {motyAwards.length > 0 && (
+                <li className="flex items-start gap-2.5 text-sm text-[#A7F3D0] leading-relaxed">
+                  <Award className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {motyAwards.length > 1
+                      ? `${motyAwards.length}× Manager of the Year`
+                      : 'Manager of the Year'}{' '}
+                    (<span className="font-mono tabular-nums">{motyAwards.map((m) => m.year).join(', ')}</span>)
+                  </span>
+                </li>
+              )}
+              {rotyAward && (
+                <li className="flex items-start gap-2.5 text-sm text-[#FDE68A] leading-relaxed">
+                  <Star className="w-4 h-4 text-[#F3D37A] shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <span className="font-mono tabular-nums">{rotyAward.year}</span> Rookie of the Year (
+                    <span className="font-mono tabular-nums">{rotyAward.record}</span>
+                    {rotyAward.isChampion ? ' · Presidents Cup Champion' : ''})
+                  </span>
+                </li>
+              )}
               {runnerUps.length > 0 && (
                 <li className="flex items-start gap-2.5 text-sm text-[#9CB8A8]">
                   <Trophy className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" aria-hidden="true" />

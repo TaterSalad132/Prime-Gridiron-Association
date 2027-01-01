@@ -17,7 +17,7 @@ export interface ActiveManagerProfile {
 }
 
 export const NATHAN_GREEN_JACKET_AVATAR =
-  '/assets/managers/nathan-green-jacket.png';
+  '/assets/managers/nathan-green-jacket.png?v=cream';
 export const SIERRA_GREEN_JACKET_AVATAR =
   '/assets/aistudio/sierra_green_jacket_27cd06e0.png';
 
@@ -44,6 +44,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     winListName: 'Sierra Mauller',
     career: {
       highlights: [
+        'Joined The PGA in 2016 (10 seasons played)',
         '2× Presidents Cup Champion (2019, 2020)',
         '2024 Regular Season #1 (13-3)',
         '#4 All-Time Single-Week Score (215.90)',
@@ -60,6 +61,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     winListName: 'Nathan Crowther',
     career: {
       highlights: [
+        'Joined The PGA in 2025 (2 seasons played)',
         '2025 Presidents Cup Champion (Wearing the Green Jacket)',
         'Reached the Green Jacket Classic in first two seasons',
         '#2 & #3 All-Time Season High Points (2,310.90 & 2,257.94)',
@@ -75,6 +77,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     winListName: 'Brian Glover',
     career: {
       highlights: [
+        'Joined The PGA in 2025 (2 seasons played)',
         '#2 All-Time Single-Week Score (219.14 · 2026)',
         '#4 & #5 All-Time Season High Points (2,220.92 & 2,203.30)',
       ],
@@ -88,7 +91,10 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     badge: '2022 Champion',
     winListName: 'Herb Vance',
     career: {
-      highlights: ['2022 Presidents Cup Champion (Hern Dogs · 10-7)'],
+      highlights: [
+        'Joined The PGA in 2020 (7 seasons played)',
+        '2022 Presidents Cup Champion (Hern Dogs · 10-7)',
+      ],
     },
   },
   {
@@ -98,7 +104,10 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     avatar: '/assets/managers/rylee-moore.png',
     winListName: 'Rylee Moore',
     career: {
-      highlights: ['Active 2026 playoff contender (10-5 through Week 16)'],
+      highlights: [
+        'Joined The PGA in 2023 (4 seasons played)',
+        'Active 2026 playoff contender (10-5 through Week 16)',
+      ],
     },
   },
   {
@@ -110,7 +119,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     winListName: 'Tyler Summerfield',
     career: {
       highlights: [
-        'Founding Commissioner (Est. 2012)',
+        'Founding Commissioner (Since 2012 · 14 seasons played)',
         '5× Presidents Cup Champion (2012, 2015, 2016, 2018, 2024)',
         '8× Regular Season #1 (2012, 2014, 2016, 2018, 2019, 2020, 2022, 2025)',
         '#1 All-Time Single-Week Score (283.59 · Week 5, 2019)',
@@ -125,7 +134,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     avatar: '/assets/managers/shannon-horne.png',
     winListName: 'Shannon Horne',
     career: {
-      highlights: ['Active PGA competitor since 2022'],
+      highlights: ['Joined The PGA in 2023 (2 seasons played: 2023 & 2026)'],
     },
   },
   {
@@ -135,7 +144,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     avatar: '/assets/managers/jake-baelz.png',
     winListName: 'Jake Baelz',
     career: {
-      highlights: ['Joined The PGA in 2025'],
+      highlights: ['Joined The PGA in 2026 (Rookie season)'],
     },
   },
   {
@@ -145,7 +154,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     avatar: '/assets/managers/matt-codd.png',
     winListName: 'Matt Codd',
     career: {
-      highlights: ['Active PGA competitor since 2025'],
+      highlights: ['Joined The PGA in 2025 (2 seasons played)'],
     },
   },
   {
@@ -155,7 +164,7 @@ export const ACTIVE_MANAGERS: ActiveManagerProfile[] = [
     avatar: '/assets/managers/jaron-oneal.png',
     winListName: 'JaRon ONeal',
     career: {
-      highlights: ['Rookie contender · 10-6 through Week 16 of 2026'],
+      highlights: ['Joined The PGA in 2026 · Rookie playoff contender (10-6 through Week 16)'],
     },
   },
 ];
@@ -197,13 +206,11 @@ export function isGreenJacketAvatarUrl(url: string | null | undefined): boolean 
 }
 
 /**
- * Returns true only for portraits that have a solid dark navy backdrop baked into
- * the image file (like Nathan's Green Jacket portrait), so transparent cutouts
- * (like Sierra's Green Jacket portrait) sit cleanly on warm Masters parchment.
+ * All manager portraits (including Nathan's and Sierra's Green Jacket portraits)
+ * now use the unified warm cream (#ECE2C8) backdrop or transparent cutout.
  */
-export function isDarkBackdropAvatarUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return url === NATHAN_GREEN_JACKET_AVATAR || url.includes('nathan-green-jacket');
+export function isDarkBackdropAvatarUrl(_url: string | null | undefined): boolean {
+  return false;
 }
 
 function isPendingChampionLabel(raw: string | undefined | null): boolean {
@@ -406,10 +413,24 @@ export function buildProfileFromWinList(row: ManagerCareerRow): ActiveManagerPro
     );
   }
 
+  const recordedYears = Object.keys(row.seasons)
+    .map(Number)
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const seasonCount = recordedYears.length || row.exp;
+  const firstYr = recordedYears[0];
+  const lastYr = recordedYears[recordedYears.length - 1];
+  const spanText =
+    firstYr && lastYr
+      ? firstYr === lastYr
+        ? `${firstYr}`
+        : `${firstYr}–${lastYr}`
+      : null;
+
   highlights.push(
     row.status === 'active'
-      ? `Active PGA manager · ${row.exp} ${row.exp === 1 ? 'season' : 'seasons'}`
-      : `PGA Alumni · ${row.exp} ${row.exp === 1 ? 'season' : 'seasons'} (${row.record})`
+      ? `Active PGA manager${firstYr ? ` since ${firstYr}` : ''} · ${seasonCount} ${seasonCount === 1 ? 'season' : 'seasons'}`
+      : `PGA Alumni${spanText ? ` (${spanText})` : ''} · ${seasonCount} ${seasonCount === 1 ? 'season' : 'seasons'} (${row.record})`
   );
 
   return {

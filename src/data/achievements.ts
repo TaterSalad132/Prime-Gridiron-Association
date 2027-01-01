@@ -1,6 +1,10 @@
 import type { ManagerCareerRow, SeasonHistoryRow } from '../types';
 import { OFFICIAL_LEADERBOARDS } from './mockLeague';
-import { computeOwnerHallOfFameScore } from './legends';
+import {
+  computeOwnerHallOfFameScore,
+  getManagerRookieOfTheYear,
+  type CalculatedMotySeason,
+} from './legends';
 
 export type MedalTone = 'gold' | 'emerald' | 'blue' | 'pink';
 
@@ -37,12 +41,13 @@ export function computeManagerMedals(
   historyRows: SeasonHistoryRow[],
   championshipCount: number,
   regSeasonFirstCount: number,
-  lastPlaceCount: number
+  lastPlaceCount: number,
+  calculatedMotySeasons: CalculatedMotySeason[] = []
 ): AchievementMedal[] {
   const medals: AchievementMedal[] = [];
 
   if (winListRow) {
-    const hof = computeOwnerHallOfFameScore(winListRow, historyRows);
+    const hof = computeOwnerHallOfFameScore(winListRow, historyRows, calculatedMotySeasons);
     if (hof.isEligible && hof.inductionClassYear) {
       medals.push({
         id: 'hof',
@@ -68,6 +73,32 @@ export function computeManagerMedals(
         detail: 'Presidents Cup Winner',
         tone: 'gold',
         icon: 'trophy',
+      });
+    }
+
+    if (hof.managerOfTheYear > 0) {
+      medals.push({
+        id: 'moty',
+        title:
+          hof.managerOfTheYear > 1
+            ? `${hof.managerOfTheYear}× Manager of the Year`
+            : 'Manager of the Year',
+        detail: hof.managerOfTheYearYears.join(', '),
+        tone: 'emerald',
+        icon: 'award',
+      });
+    }
+
+    if (hof.rookieOfTheYear > 0 && hof.rookieOfTheYearYear) {
+      const roty = getManagerRookieOfTheYear(winListRow.name, historyRows);
+      medals.push({
+        id: 'roty',
+        title: 'Rookie of the Year',
+        detail: roty
+          ? `${roty.year} · ${roty.record}${roty.isChampion ? ' · Champion' : ''}`
+          : `${hof.rookieOfTheYearYear} Debut Winner`,
+        tone: 'gold',
+        icon: 'star',
       });
     }
 

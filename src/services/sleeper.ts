@@ -10,7 +10,9 @@ import type {
   SleeperMatchup,
   SleeperNFLState,
   SleeperRoster,
+  SleeperTradedPick,
   SleeperUser,
+  ThirdPlaceScoreboard,
 } from '../types';
 
 const SLEEPER_BASE = 'https://api.sleeper.app/v1';
@@ -85,15 +87,22 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
     throw new Error('Sleeper League IDs are numeric (for example, 104829384729182720).');
   }
 
-  const [league, users, rosters, nflState, winnersBracket] = await Promise.all([
-    fetchJson<SleeperLeague>(`${SLEEPER_BASE}/league/${leagueId}`),
-    fetchJson<SleeperUser[]>(`${SLEEPER_BASE}/league/${leagueId}/users`),
-    fetchJson<SleeperRoster[]>(`${SLEEPER_BASE}/league/${leagueId}/rosters`),
-    fetchNflState().catch(() => null),
-    fetchJson<SleeperBracketMatchup[]>(`${SLEEPER_BASE}/league/${leagueId}/winners_bracket`).catch(
-      () => [] as SleeperBracketMatchup[]
-    ),
-  ]);
+  const [league, users, rosters, nflState, winnersBracket, losersBracket, tradedPicks] =
+    await Promise.all([
+      fetchJson<SleeperLeague>(`${SLEEPER_BASE}/league/${leagueId}`),
+      fetchJson<SleeperUser[]>(`${SLEEPER_BASE}/league/${leagueId}/users`),
+      fetchJson<SleeperRoster[]>(`${SLEEPER_BASE}/league/${leagueId}/rosters`),
+      fetchNflState().catch(() => null),
+      fetchJson<SleeperBracketMatchup[]>(
+        `${SLEEPER_BASE}/league/${leagueId}/winners_bracket`
+      ).catch(() => [] as SleeperBracketMatchup[]),
+      fetchJson<SleeperBracketMatchup[]>(
+        `${SLEEPER_BASE}/league/${leagueId}/losers_bracket`
+      ).catch(() => [] as SleeperBracketMatchup[]),
+      fetchJson<SleeperTradedPick[]>(
+        `${SLEEPER_BASE}/league/${leagueId}/traded_picks`
+      ).catch(() => [] as SleeperTradedPick[]),
+    ]);
 
   const userMap = new Map<string, SleeperUser>();
   for (const user of users) {
@@ -161,6 +170,7 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
 
   // Resolve Championship Game (live during Championship Weekend, or final once a winner is crowned)
   let championshipGame: ChampionshipScoreboard | null = null;
+  let thirdPlaceGame: ThirdPlaceScoreboard | null = null;
   const champNode =
     winnersBracket.find((b) => b.p === 1) ??
     (winnersBracket.length > 0
@@ -273,6 +283,53 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
         lastUpdatedAt: syncedAt,
       };
     }
+
+    // Resolve 3rd-Place Game from the same Week 17 matchups payload (zero extra API calls)
+    const thirdNode = winnersBracket.find((b) => b.p === 3);
+    if (
+      thirdNode &&
+      typeof thirdNode.t1 === 'number' &&
+      typeof thirdNode.t2 === 'number'
+    ) {
+      const thirdA = teamByRoster.get(thirdNode.t1);
+      const thirdB = teamByRoster.get(thirdNode.t2);
+      if (thirdA && thirdB) {
+        const m3A = weekMatchups.find((m) => m.roster_id === thirdNode.t1);
+        const m3B = weekMatchups.find((m) => m.roster_id === thirdNode.t2);
+        const pts3A = Number((m3A?.custom_points ?? m3A?.points ?? 0).toFixed(2));
+        const pts3B = Number((m3B?.custom_points ?? m3B?.points ?? 0).toFixed(2));
+        const isThirdFinal =
+          thirdNode.w !== null ||
+          (league.status === 'complete' && (pts3A > 0 || pts3B > 0));
+        const thirdWinnerId =
+          thirdNode.w ??
+          (isThirdFinal ? (pts3A >= pts3B ? thirdA.rosterId : thirdB.rosterId) : null);
+
+        thirdPlaceGame = {
+          week: champWeek,
+          status: isThirdFinal
+            ? 'final'
+            : pts3A > 0 || pts3B > 0
+              ? 'live'
+              : 'scheduled',
+          teamA: {
+            rosterId: thirdA.rosterId,
+            team: thirdA,
+            points: pts3A,
+            starters: m3A?.starters,
+            startersPoints: m3A?.starters_points,
+          },
+          teamB: {
+            rosterId: thirdB.rosterId,
+            team: thirdB,
+            points: pts3B,
+            starters: m3B?.starters,
+            startersPoints: m3B?.starters_points,
+          },
+          winnerRosterId: thirdWinnerId,
+        };
+      }
+    }
   }
 
   return {
@@ -286,6 +343,10 @@ export async function fetchSleeperLeagueSnapshot(rawLeagueId: string): Promise<L
     status: league.status || 'in_season',
     teams: sorted,
     championshipGame,
+    thirdPlaceGame,
+    winnersBracket,
+    losersBracket,
+    tradedPicks,
     isLive: true,
     lastSyncedAt: syncedAt,
   };

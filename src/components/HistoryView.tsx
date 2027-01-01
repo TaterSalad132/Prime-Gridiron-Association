@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Award, Pencil, Plus, RotateCcw, Search, Shield, Trophy, X } from 'lucide-react';
-import { THE_VAULT_QUOTE } from '../data/legends';
+import { THE_VAULT_QUOTE, type CalculatedMotySeason } from '../data/legends';
 import {
   buildProfileFromWinList,
   getDefendingChampionManager,
@@ -18,6 +18,7 @@ import {
   OFFICIAL_WIN_LIST,
   PRESIDENTS_CUP_IMAGE,
 } from '../data/mockLeague';
+import type { MotyCandidateMetric } from '../services/motyStats';
 import { fetchSleeperHistoryBundle } from '../services/sleeperHistory';
 import type {
   LeagueRecord,
@@ -36,6 +37,12 @@ interface HistoryViewProps {
   onChangeSection: (section: HistorySection) => void;
   leagueId?: string | null;
   historyRows: SeasonHistoryRow[];
+  calculatedMotySeasons?: CalculatedMotySeason[];
+  liveMotyMetrics?: MotyCandidateMetric[];
+  liveMotySeason?: number;
+  liveMotyRegularWeeks?: number;
+  liveMotyFinalized?: boolean;
+  liveMotyLoading?: boolean;
   records: LeagueRecord[];
   onSaveRow: (row: SeasonHistoryRow) => void;
   onResetDefaults: () => void;
@@ -64,6 +71,12 @@ export function HistoryView({
   onChangeSection,
   leagueId,
   historyRows,
+  calculatedMotySeasons = [],
+  liveMotyMetrics = [],
+  liveMotySeason = 2026,
+  liveMotyRegularWeeks = 14,
+  liveMotyFinalized = true,
+  liveMotyLoading = false,
   records,
   onSaveRow,
   onResetDefaults,
@@ -267,6 +280,12 @@ export function HistoryView({
       {section === 'lounge' ? (
         <LegendsLoungeView
           historyRows={historyRows}
+          calculatedMotySeasons={calculatedMotySeasons}
+          liveMotyMetrics={liveMotyMetrics}
+          liveMotySeason={liveMotySeason}
+          liveMotyRegularWeeks={liveMotyRegularWeeks}
+          liveMotyFinalized={liveMotyFinalized}
+          liveMotyLoading={liveMotyLoading}
           onOpenManagerProfile={(row) => onOpenManager(buildProfileFromWinList(row))}
         />
       ) : section === 'h2h' ? (
@@ -300,7 +319,7 @@ export function HistoryView({
               Trophy Case
             </h2>
             <p className="text-sm text-[#94A3B8] mt-1">
-              The highest honor and the heaviest burden in the Professional Gridiron Association.
+              The highest honor and the heaviest burden in the Prime Gridiron Association.
             </p>
           </div>
           <span className="text-xs font-mono text-[#9CB8A8] tabular-nums">
@@ -317,7 +336,7 @@ export function HistoryView({
                 {!cupImgFailed ? (
                   <img
                     src={PRESIDENTS_CUP_IMAGE}
-                    alt="The Presidents Cup green championship trophy for the Professional Gridiron Association"
+                    alt="The Presidents Cup green championship trophy for the Prime Gridiron Association"
                     referrerPolicy="no-referrer"
                     onError={() => setCupImgFailed(true)}
                     className="max-h-full max-w-full w-auto h-auto object-contain drop-shadow-[0_18px_28px_rgba(0,0,0,0.72)]"

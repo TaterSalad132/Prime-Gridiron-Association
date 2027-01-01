@@ -287,7 +287,7 @@ function drawBaseChampionCard(
 
   ctx.font = '500 14px "DM Sans", system-ui, sans-serif';
   ctx.fillStyle = '#9CB8A8';
-  ctx.fillText('Professional Gridiron Association', col1X + colW / 2, stageTop + 478);
+  ctx.fillText('Prime Gridiron Association', col1X + colW / 2, stageTop + 478);
 
   // --- Center Hero Bay: Champion Portrait & Name ---
   ctx.save();
@@ -450,7 +450,7 @@ function drawBaseChampionCard(
   ctx.textAlign = 'right';
   ctx.font = '600 15px "DM Sans", system-ui, sans-serif';
   ctx.fillStyle = '#E8C15A';
-  ctx.fillText('PROFESSIONAL GRIDIRON ASSOCIATION · EST. 2012', W - sidePad, footerY + 6);
+  ctx.fillText('PRIME GRIDIRON ASSOCIATION · EST. 2012', W - sidePad, footerY + 6);
 
   ctx.restore();
 }

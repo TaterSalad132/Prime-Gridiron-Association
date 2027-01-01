@@ -1,5 +1,5 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
 import { HistoryView, type HistorySection } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
@@ -9,6 +9,7 @@ import { RulesView, type RulesSection } from './components/RulesView';
 import { SettingsModal } from './components/SettingsModal';
 import { StandingsView } from './components/StandingsView';
 import { ZcnView, type ZcnSection } from './components/ZcnView';
+import type { CalculatedMotySeason } from './data/legends';
 import {
   syncDefendingChampionFromHistory,
   type ActiveManagerProfile,
@@ -36,6 +37,12 @@ import {
   saveCloudHistoryRow,
   saveCloudLeagueConfig,
 } from './services/leagueStore';
+import {
+  buildCalculatedMotySeason,
+  buildMotyCandidateMetrics,
+  fetchRegularSeasonWeeklyPoints,
+  type MotyCandidateMetric,
+} from './services/motyStats';
 import { fetchSleeperLeagueSnapshot } from './services/sleeper';
 import type {
   ActiveTab,
@@ -47,9 +54,37 @@ import type {
 
 const STORAGE_KEYS = {
   leagueId: 'pga_sleeper_league_id',
-  history: 'pga_history_rows_v9',
+  history: 'pga_history_rows_v10',
   banter: 'pga_banter_posts_v8',
 };
+
+function fixStale2026LastPlace(row: SeasonHistoryRow): {
+  row: SeasonHistoryRow;
+  corrected: boolean;
+} {
+  if (row.year !== 2026) return { row, corrected: false };
+  const lowerLast = (row.lastPlace || '').toLowerCase();
+  const hasStaleJake =
+    lowerLast.includes('jake') ||
+    lowerLast.includes('jbaelz') ||
+    (row.notes || '').toLowerCase().includes('nicoletta memorial: jake');
+  if (!hasStaleJake) return { row, corrected: false };
+
+  const fixedNotes = (row.notes || '').replace(
+    /Nicoletta Memorial:\s*Jake Baelz\s*\(lost to Matt Codd\)/i,
+    'Nicoletta Memorial: Matt Codd (lost to Jake Baelz 125.28–125.82)'
+  );
+  return {
+    corrected: true,
+    row: {
+      ...row,
+      lastPlace: 'Tankadelphia (Matt Codd)',
+      notes: fixedNotes.includes('Matt Codd')
+        ? fixedNotes
+        : 'Green Jacket Classic XIII: Sierra vs. Nathan (Riot) · Nicoletta Memorial: Matt Codd (lost to Jake Baelz 125.28–125.82)',
+    },
+  };
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -261,6 +296,9 @@ export default function App() {
   const [historyRows, setHistoryRows] = useState<SeasonHistoryRow[]>(() =>
     readStorage<SeasonHistoryRow[]>(STORAGE_KEYS.history, DEFAULT_HISTORY_ROWS)
   );
+  const [liveMotyMetrics, setLiveMotyMetrics] = useState<MotyCandidateMetric[]>([]);
+  const [liveMotyLoading, setLiveMotyLoading] = useState(false);
+  const [pendingCloud2026Fix, setPendingCloud2026Fix] = useState<SeasonHistoryRow | null>(null);
   const [banterPosts, setBanterPosts] = useState<BanterPost[]>(() =>
     readStorage<BanterPost[]>(STORAGE_KEYS.banter, DEFAULT_BANTER_POSTS)
   );
@@ -295,6 +333,55 @@ export default function App() {
         : null;
     syncDefendingChampionFromHistory(historyRows, liveChampName);
   }, [historyRows, snapshot.championshipGame]);
+
+  // Mathematically compute regular-season Manager of the Year metrics (Weeks 1..regularSeasonWeeks, playoffs excluded)
+  useEffect(() => {
+    if (!snapshot.isLive || !snapshot.leagueId || snapshot.teams.length === 0) {
+      setLiveMotyMetrics([]);
+      setLiveMotyLoading(false);
+      return;
+    }
+    let active = true;
+    const seasonNum = Number(snapshot.season) || 2026;
+    setLiveMotyLoading(true);
+    fetchRegularSeasonWeeklyPoints(
+      snapshot.leagueId,
+      seasonNum,
+      snapshot.regularSeasonWeeks
+    )
+      .then((weeklyMap) => {
+        if (!active) return;
+        setLiveMotyMetrics(buildMotyCandidateMetrics(snapshot, weeklyMap));
+      })
+      .catch(() => {
+        if (!active) return;
+        setLiveMotyMetrics(buildMotyCandidateMetrics(snapshot));
+      })
+      .finally(() => {
+        if (active) setLiveMotyLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [snapshot]);
+
+  const liveMotySeason = Number(snapshot.season) || 2026;
+  const liveMotyFinalized =
+    snapshot.isLive && snapshot.currentWeek > snapshot.regularSeasonWeeks;
+
+  const calculatedMotySeasons = useMemo<CalculatedMotySeason[]>(() => {
+    if (!liveMotyFinalized || liveMotyMetrics.length === 0) return [];
+    const winner = buildCalculatedMotySeason(liveMotySeason, liveMotyMetrics);
+    return winner ? [winner] : [];
+  }, [liveMotyFinalized, liveMotySeason, liveMotyMetrics]);
+
+  // If Firestore had the stale 2026 Jake Baelz last-place entry, push the Matt Codd fix once when commissioner signs in
+  useEffect(() => {
+    if (!isCommissioner || !pendingCloud2026Fix) return;
+    const toSync = pendingCloud2026Fix;
+    setPendingCloud2026Fix(null);
+    saveCloudHistoryRow(toSync).catch(() => {});
+  }, [isCommissioner, pendingCloud2026Fix]);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -385,7 +472,11 @@ export default function App() {
           for (const row of DEFAULT_HISTORY_ROWS) {
             mergedByKey.set(String(row.year), row);
           }
-          for (const row of cloudHistory) {
+          for (const rawRow of cloudHistory) {
+            const { row, corrected } = fixStale2026LastPlace(rawRow);
+            if (corrected) {
+              setPendingCloud2026Fix(row);
+            }
             const key = row.year ? String(row.year) : row.id;
             mergedByKey.set(key, row);
           }
@@ -521,6 +612,87 @@ export default function App() {
     if (isCommissioner) {
       saveCloudHistoryRow(row).catch(() => {});
     }
+  };
+
+  const handleDeclareChampionEarly = async (params: {
+    season: number;
+    championLabel: string;
+    runnerUpLabel: string;
+    scoreNote?: string;
+  }) => {
+    if (!isCommissioner) {
+      throw new Error('Sign in as Commissioner or Admin to push through a champion.');
+    }
+    const existing = historyRows.find((r) => r.year === params.season);
+    const baseNote = params.scoreNote
+      ? params.scoreNote
+      : `Green Jacket Classic: ${params.championLabel} def. ${params.runnerUpLabel}`;
+    const existingLastPlacePart = existing?.notes?.includes('Nicoletta Memorial:')
+      ? ` · ${existing.notes.slice(existing.notes.indexOf('Nicoletta Memorial:'))}`
+      : '';
+    const updatedRow: SeasonHistoryRow = {
+      id: existing?.id || String(params.season),
+      year: params.season,
+      champion: params.championLabel,
+      runnerUp: params.runnerUpLabel,
+      lastPlace: existing?.lastPlace || 'TBD',
+      regSeasonFirst: existing?.regSeasonFirst || '—',
+      notes: `${baseNote}${existingLastPlacePart}`.slice(0, 500),
+      isMemorialTribute: false,
+    };
+
+    await saveCloudHistoryRow(updatedRow);
+
+    setHistoryRows((prev) => {
+      const exists = prev.some((item) => item.id === updatedRow.id || item.year === updatedRow.year);
+      const next = exists
+        ? prev.map((item) =>
+            item.id === updatedRow.id || item.year === updatedRow.year ? updatedRow : item
+          )
+        : [updatedRow, ...prev];
+      const sorted = next.sort((a, b) => b.year - a.year);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(sorted));
+      } catch {
+        // Ignore storage errors
+      }
+      return sorted;
+    });
+  };
+
+  const handleRevertChampionEarly = async (season: number) => {
+    if (!isCommissioner) {
+      throw new Error('Sign in as Commissioner or Admin to revert the season champion.');
+    }
+    const defaultRow = DEFAULT_HISTORY_ROWS.find((r) => r.year === season);
+    const existing = historyRows.find((r) => r.year === season);
+    const revertedRow: SeasonHistoryRow = {
+      id: existing?.id || defaultRow?.id || String(season),
+      year: season,
+      champion: 'In Progress',
+      runnerUp: 'TBD',
+      lastPlace: existing?.lastPlace || defaultRow?.lastPlace || 'TBD',
+      regSeasonFirst: existing?.regSeasonFirst || defaultRow?.regSeasonFirst || '—',
+      notes:
+        defaultRow?.notes ||
+        `${season} Championship In Progress`,
+      isMemorialTribute: false,
+    };
+
+    await saveCloudHistoryRow(revertedRow);
+
+    setHistoryRows((prev) => {
+      const next = prev.map((item) =>
+        item.id === revertedRow.id || item.year === revertedRow.year ? revertedRow : item
+      );
+      const sorted = next.sort((a, b) => b.year - a.year);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(sorted));
+      } catch {
+        // Ignore storage errors
+      }
+      return sorted;
+    });
   };
 
   const handleResetHistory = () => {
@@ -740,6 +912,12 @@ export default function App() {
             onChangeSection={handleChangeHistorySection}
             leagueId={savedLeagueId || DEFAULT_SLEEPER_LEAGUE_ID}
             historyRows={historyRows}
+            calculatedMotySeasons={calculatedMotySeasons}
+            liveMotyMetrics={liveMotyMetrics}
+            liveMotySeason={liveMotySeason}
+            liveMotyRegularWeeks={snapshot.regularSeasonWeeks}
+            liveMotyFinalized={liveMotyFinalized}
+            liveMotyLoading={liveMotyLoading}
             records={DEFAULT_RECORDS}
             onSaveRow={handleSaveHistoryRow}
             onResetDefaults={handleResetHistory}
@@ -798,7 +976,7 @@ export default function App() {
               className="w-6 h-6 rounded object-contain bg-[#05091E] border border-[#D4A843]/25 p-0.5 shrink-0"
             />
             <p>
-              Professional Gridiron Association (The PGA)
+              Prime Gridiron Association (The PGA)
               <span className="mx-2" aria-hidden="true">·</span>
               Est. 2012
             </p>
@@ -870,6 +1048,14 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         currentLeagueId={savedLeagueId}
         currentLeagueName={snapshot.leagueName}
+        currentSeason={Number(snapshot.season) || new Date().getFullYear()}
+        championshipGame={snapshot.championshipGame ?? null}
+        teams={snapshot.teams}
+        currentSeasonRow={
+          historyRows.find(
+            (r) => r.year === (Number(snapshot.season) || new Date().getFullYear())
+          ) ?? null
+        }
         isLive={snapshot.isLive}
         isCloudSynced={isCloudLeagueSynced}
         lastSyncedAt={snapshot.lastSyncedAt}
@@ -883,11 +1069,14 @@ export default function App() {
         }}
         onSaveLeagueId={handleSaveLeagueId}
         onDisconnect={handleDisconnectLeague}
+        onDeclareChampionEarly={handleDeclareChampionEarly}
+        onRevertChampionEarly={handleRevertChampionEarly}
       />
 
       <ManagerProfileModal
         manager={selectedManager}
         historyRows={historyRows}
+        calculatedMotySeasons={calculatedMotySeasons}
         onClose={() => setSelectedManager(null)}
       />
     </div>

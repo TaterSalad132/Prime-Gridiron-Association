@@ -291,7 +291,7 @@
     },
     "/proposals/{proposalId}/votes/{voterUid}": {
       "schema": { "$ref": "#/entities/ProposalVote" },
-      "description": "Publicly readable non-PII ballot votes keyed by voterUid so each verified user gets one vote per ballot item."
+      "description": "Publicly readable non-PII ballot votes keyed by voterUid so each verified user gets one vote per open ballot item."
     }
   }
 }

@@ -26,6 +26,10 @@ const HISTORY_COLLECTION = 'history';
 const BANTER_COLLECTION = 'banter';
 const PROPOSALS_COLLECTION = 'proposals';
 
+function isLegacyMotyDoc(id: string, article: unknown): boolean {
+  return id.startsWith('moty-') || article === 'Award · MOTY';
+}
+
 export interface CloudLeagueConfig {
   sleeperLeagueId: string;
   leagueName?: string;
@@ -232,8 +236,11 @@ export async function fetchCloudProposals(): Promise<RuleProposal[]> {
     const snap = await getDocs(q);
     if (snap.empty) return [];
 
+    const ruleDocs = snap.docs.filter((d) => !isLegacyMotyDoc(d.id, d.data().article));
+    if (ruleDocs.length === 0) return [];
+
     const proposals = await Promise.all(
-      snap.docs.map(async (d) => {
+      ruleDocs.map(async (d) => {
         const data = d.data();
         const status = (data.status ?? 'proposed') as ProposalStatus;
         let votes: ProposalVote[] = [];
@@ -438,4 +445,5 @@ export async function removeCloudVote(proposalId: string): Promise<void> {
     );
   }
 }
+
 

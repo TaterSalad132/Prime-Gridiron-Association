@@ -508,7 +508,7 @@ async function fetchLiveSleeperBrief(
 
   return {
     leagueId,
-    leagueName: league.name || 'Professional Gridiron Association',
+    leagueName: league.name || 'Prime Gridiron Association',
     season,
     seasonType: nflState.season_type || 'regular',
     leagueStatus: league.status || 'in_season',
@@ -602,7 +602,7 @@ function buildChadPrompt(brief: SleeperBrief, dateLabel: string): string {
   ].join('\n');
 }
 
-const CHAD_SYSTEM_INSTRUCTION = `You are Chad Blitz, the iconic senior beat writer for ZCN (Zero Coverage Network), covering the Professional Gridiron Association ("The PGA"), a 10-team fantasy football league established in 2012.
+const CHAD_SYSTEM_INSTRUCTION = `You are Chad Blitz, the iconic senior beat writer for ZCN (Zero Coverage Network), covering the Prime Gridiron Association ("The PGA"), a 10-team fantasy football league established in 2012.
 League motto: "A Tradition Unlike Any Other.… Just Louder."
 Trophies: The Presidents Cup (champion), the Green Jacket (defending champion), and The Nicoletta Memorial (bright pink last-place trophy).
 

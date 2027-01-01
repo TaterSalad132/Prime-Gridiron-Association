@@ -164,7 +164,7 @@ export function Header({
               className="w-full h-full object-contain p-0.5"
             />
           </span>
-          <span className="hidden xl:inline">Professional Gridiron Association (The PGA)</span>
+          <span className="hidden xl:inline">Prime Gridiron Association (The PGA)</span>
           <span className="xl:hidden">The PGA</span>
         </button>
 

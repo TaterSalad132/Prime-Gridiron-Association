@@ -27,6 +27,8 @@ import type {
   SeasonHistoryRow,
 } from '../types';
 import { ChampionShowcase } from './ChampionShowcase';
+import { HomeOffseasonVotesBand } from './HomeOffseasonVotesBand';
+import { PostseasonWrapPanel } from './PostseasonWrapPanel';
 import { TeamAvatar } from './TeamAvatar';
 
 interface HomeViewProps {
@@ -143,8 +145,34 @@ export function HomeView({
       const games = matchedTeam
         ? matchedTeam.wins + matchedTeam.losses + matchedTeam.ties
         : 0;
+
+      // If commissioner pushed the winner early after MNF, pull the live Week 17 score from Sleeper
+      let finalScoreLine: string | undefined =
+        currentRow.runnerUp && isCompletedChampionName(currentRow.runnerUp)
+          ? `Defeated ${currentRow.runnerUp} · ${currentRow.year} Presidents Cup`
+          : undefined;
+
+      if (champGame && matchedTeam) {
+        const winnerSide =
+          champGame.teamA.rosterId === matchedTeam.rosterId
+            ? champGame.teamA
+            : champGame.teamB.rosterId === matchedTeam.rosterId
+              ? champGame.teamB
+              : null;
+        const loserSide =
+          winnerSide === champGame.teamA
+            ? champGame.teamB
+            : winnerSide === champGame.teamB
+              ? champGame.teamA
+              : null;
+        if (winnerSide && loserSide && (winnerSide.points > 0 || loserSide.points > 0)) {
+          finalScoreLine = `Defeated ${loserSide.team.teamName} ${winnerSide.points.toFixed(2)} – ${loserSide.points.toFixed(2)} · Week ${champGame.week}`;
+        }
+      }
+
       return {
         season: currentRow.year,
+        rosterId: matchedTeam?.rosterId,
         ownerId: matchedTeam?.ownerId ?? matchedProfile?.id,
         name: matchedProfile?.name || currentRow.champion,
         teamName: matchedTeam?.teamName || matchedProfile?.teamName || currentRow.champion,
@@ -156,10 +184,7 @@ export function HomeView({
           matchedTeam && games > 0
             ? Number((matchedTeam.pointsFor / games).toFixed(2))
             : null,
-        finalScoreLine:
-          currentRow.runnerUp && isCompletedChampionName(currentRow.runnerUp)
-            ? `Defeated ${currentRow.runnerUp} · ${currentRow.year} Presidents Cup`
-            : undefined,
+        finalScoreLine,
         titleLabel:
           currentRow.year === 2026
             ? 'The Green Jacket Classic XIII · The Presidents Cup'
@@ -216,8 +241,64 @@ export function HomeView({
   const champSyncLabel = formatSyncTime(champGame?.lastUpdatedAt ?? snapshot.lastSyncedAt);
 
   return (
-    <div className="space-y-8 sm:space-y-12">
-      {/* 0. Crowned Champion Super Bowl Showcase (auto-active for ~2 months) OR Live Championship Scoreboard */}
+    <div className="space-y-6 sm:space-y-8">
+      {/* 0. Subtle Top Clubhouse Banner Cover (Football Field & Azaleas + PGA Logo) */}
+      <section
+        aria-label="Prime Gridiron Association Banner"
+        className="relative rounded-2xl overflow-hidden border border-[#D4A843]/30 bg-[#0C2E20] shadow-[0_14px_34px_rgba(0,0,0,0.34)]"
+      >
+        {!heroFailed && (
+          <img
+            src={MASTERS_HERO_IMAGE}
+            alt="Sunlit Masters emerald green football field lined with Georgia pines and blooming azaleas"
+            referrerPolicy="no-referrer"
+            onError={() => setHeroFailed(true)}
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#052316]/88 via-[#072B1C]/62 to-[#062015]/30"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#051F14]/75 via-transparent to-[#051F14]/25"
+        />
+
+        <div className="relative z-10 px-5 sm:px-8 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-[#05091E] border border-[#D4A843]/50 shadow-md shrink-0 flex items-center justify-center">
+              <img
+                src={PGA_LOGO_IMAGE}
+                alt="Official PGA League Logo"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain p-1"
+              />
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FAF8F2] leading-none drop-shadow-[0_1px_10px_rgba(0,0,0,0.5)]">
+                The PGA
+                <span className="text-[#F3D37A] font-semibold ml-2 text-lg sm:text-xl">
+                  Prime Gridiron Association
+                </span>
+              </h1>
+              <p className="text-xs sm:text-sm text-[#E4EFE8] mt-1 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
+                Est. 2012
+                <span className="mx-2 text-white/45" aria-hidden="true">·</span>
+                A Tradition Unlike Any Other… Just Louder
+              </p>
+            </div>
+          </div>
+
+          <p className="hidden md:block text-xs font-medium text-[#F3D37A] whitespace-nowrap shrink-0 drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]">
+            {snapshot.season} Season
+            <span className="mx-2 text-white/40" aria-hidden="true">·</span>
+            {snapshot.totalRosters}-Team Dynasty
+          </p>
+        </div>
+      </section>
+
+      {/* 1. Crowned Champion Super Bowl Showcase (auto-active for ~2 months) OR Live Championship Scoreboard */}
       {activeShowcase ? (
         <ChampionShowcase
           champion={activeShowcase}
@@ -486,82 +567,25 @@ export function HomeView({
         </section>
       ) : null}
 
-      {/* 1. Sunlit Augusta Clubhouse Hero */}
-      <section className="relative rounded-2xl overflow-hidden border border-[#D4A843]/30 bg-[#0C2E20] shadow-[0_24px_60px_rgba(0,0,0,0.42)]">
-        {!heroFailed && (
-          <img
-            src={MASTERS_HERO_IMAGE}
-            alt="Sunlit Masters emerald green football field lined with Georgia pines and blooming azaleas"
-            referrerPolicy="no-referrer"
-            onError={() => setHeroFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#052316]/90 via-[#072B1C]/62 to-[#062015]/25"
+      {/* 2. Final Standings (Top-3 Headshots Podium) & Next-Season Dynasty Draft Order */}
+      {(activeShowcase || champGame) && snapshot.teams.length > 0 && (
+        <PostseasonWrapPanel
+          snapshot={snapshot}
+          historyRows={historyRows}
+          crownedChampionRosterId={crownedChampion?.rosterId ?? null}
+          previewChampionRosterId={previewChampion?.rosterId ?? null}
+          onOpenManager={onOpenManager}
+          onViewStandings={onViewStandings}
+          onViewMatchups={onViewMatchups}
         />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#051F14]/82 via-transparent to-[#051F14]/20"
-        />
+      )}
 
-        <div className="relative z-10 px-6 sm:px-10 lg:px-14 py-10 sm:py-14 lg:py-16 max-w-3xl">
-          <div className="flex items-center gap-3.5 mb-6">
-            <span className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-[#05091E] border border-[#D4A843]/50 shadow-lg shrink-0 flex items-center justify-center">
-              <img
-                src={PGA_LOGO_IMAGE}
-                alt="Official PGA League Logo"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain p-1"
-              />
-            </span>
-            <p className="text-xs sm:text-sm font-medium text-[#F3D37A] tracking-wide drop-shadow-sm">
-              Est. 2012
-              <span className="mx-2 text-white/50" aria-hidden="true">·</span>
-              Professional Gridiron Association
-            </p>
-          </div>
+      {/* 3. Full-Width Offseason Votes & Rule Proposals Band (Next Up) */}
+      {onViewOffseason && (
+        <HomeOffseasonVotesBand onOpenOffseason={onViewOffseason} />
+      )}
 
-          <h1 className="font-display text-5xl sm:text-6xl lg:text-[68px] font-bold tracking-tight text-[#FAF8F2] leading-[0.98] [text-wrap:balance] drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
-            A Tradition Unlike Any Other.…
-            <span className="block text-[#F3D37A] mt-1">Just Louder</span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-[#EEF3EE] mt-5 leading-relaxed max-w-xl drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)]">
-            Welcome home to The PGA — where friends gather every Sunday, legends earn their name on the Presidents Cup, and over a decade of league stories live forever.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3.5 mt-8">
-            <button
-              type="button"
-              onClick={onViewStandings}
-              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#062015] bg-[#E8C15A] hover:bg-[#F4D67E] rounded-lg shadow-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {snapshot.season} Standings
-            </button>
-            <button
-              type="button"
-              onClick={onViewHistory}
-              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#FAF8F2] bg-[#062015]/60 hover:bg-[#062015]/80 backdrop-blur-sm border border-[#FAF8F2]/30 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Trophy Room &amp; History
-            </button>
-            {onViewOffseason && (
-              <button
-                type="button"
-                onClick={onViewOffseason}
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-[#F3D37A] hover:text-[#FAF8F2] transition-colors whitespace-nowrap shrink-0 cursor-pointer drop-shadow-sm"
-              >
-                Rules &amp; Offseason Votes
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Classic Augusta-Style Open League Snapshot */}
+      {/* 4. Classic Augusta-Style Open League Snapshot */}
       <section
         aria-label="League snapshot"
         className="grid grid-cols-2 lg:grid-cols-4 border-y border-[#D4A843]/25 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.10]"

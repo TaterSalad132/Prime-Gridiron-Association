@@ -109,6 +109,6 @@ export const CHAD_LEAGUE_BEATS = [
   {
     manager: 'Matt & Jake',
     role: 'Philadelphia Rivalry · 2026 Nicoletta Memorial',
-    note: 'Two Philly friends turned the bottom of the table into Broad Street theater — Jake Baelz took home the bright pink trophy in 2026 after falling to Matt Codd.',
+    note: 'Two Philly friends turned the bottom of the table into Broad Street theater — Matt Codd took home the bright pink trophy in 2026 after falling to Jake Baelz 125.28–125.82 in the Toilet Bowl.',
   },
 ];

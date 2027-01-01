@@ -16,6 +16,8 @@ export const GREEN_JACKET_TEASER_IMAGE =
   '/assets/aistudio/construction_33383f9a.png';
 export const PRESIDENTS_CUP_IMAGE =
   '/assets/aistudio/Helmets_and_Awards_-_1_d992aed9.png';
+export const MOTY_TROPHY_IMAGE = '/assets/trophies/moty-trophy.png';
+export const ROTY_TROPHY_IMAGE = '/assets/trophies/roty-trophy.png';
 export const NICOLETTA_MEMORIAL_IMAGE =
   '/assets/aistudio/235D0929-27AE-4338-B11A-8CB75D090E0A_L0_001-11_25_2025__10_48_03_AM_c5c51c1d.png';
 export const BANTER_STADIUM_IMAGE =
@@ -69,7 +71,7 @@ export const SAMPLE_TEAMS: LeagueTeam[] = [
     ownerId: 'nathan-crowther',
     teamName: 'Riot',
     ownerName: 'Nathan Crowther · Defending Champion',
-    avatarUrl: '/assets/managers/nathan-green-jacket.png',
+    avatarUrl: '/assets/managers/nathan-green-jacket.png?v=cream',
     wins: 11,
     losses: 5,
     ties: 0,
@@ -203,7 +205,7 @@ export const SAMPLE_TEAMS: LeagueTeam[] = [
 
 export const SAMPLE_SNAPSHOT: LeagueSnapshot = {
   leagueId: null,
-  leagueName: 'Professional Gridiron Association (The PGA)',
+  leagueName: 'Prime Gridiron Association (The PGA)',
   season: '2026',
   totalRosters: 10,
   playoffTeams: 6,
@@ -274,10 +276,10 @@ export const DEFAULT_HISTORY_ROWS: SeasonHistoryRow[] = [
     year: 2026,
     champion: 'In Progress',
     runnerUp: 'TBD',
-    lastPlace: 'JBaelz (Jake Baelz)',
+    lastPlace: 'Tankadelphia (Matt Codd)',
     regSeasonFirst: 'Idontwannabehere (Sierra Mauller · 13-2)',
     notes:
-      'Green Jacket Classic XIII: Sierra vs. Nathan (Riot) · Nicoletta Memorial: Jake Baelz (lost to Matt Codd)',
+      'Green Jacket Classic XIII: Sierra vs. Nathan (Riot) · Nicoletta Memorial: Matt Codd (lost to Jake Baelz 125.28–125.82)',
   },
   {
     id: '2025',
@@ -742,10 +744,10 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     status: 'retired',
     seasons: {
       2020: s('5-9'),
-      2021: s('11-6'),
+      2021: s('11-6', 'playoffs'),
       2022: s('10-7', 'playoffs'),
       2023: s('3-6', 'memorial'),
-      2024: s('10-6'),
+      2024: s('10-6', 'playoffs'),
     },
     record: '39-34',
     wins: 39,
@@ -938,7 +940,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     gp: 28,
     winPct: '.392',
     stillPlaying2026: false,
-    exp: 7,
+    exp: 6,
     rings: 0,
   },
   {
@@ -959,7 +961,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     gp: 30,
     winPct: '.366',
     stillPlaying2026: false,
-    exp: 7,
+    exp: 6,
     rings: 0,
   },
   {
@@ -1002,7 +1004,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     name: 'Corde',
     status: 'retired',
     seasons: {
-      2024: s('9-8'),
+      2024: s('9-8', 'playoffs'),
     },
     record: '9-8',
     wins: 9,
@@ -1018,7 +1020,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     name: 'Tracy Miller',
     status: 'retired',
     seasons: {
-      2019: s('9-7'),
+      2019: s('9-7', 'playoffs'),
     },
     record: '9-7',
     wins: 9,
@@ -1034,7 +1036,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     name: 'Kayla Berkey',
     status: 'retired',
     seasons: {
-      2021: s('9-8'),
+      2021: s('9-8', 'playoffs'),
     },
     record: '9-8',
     wins: 9,
@@ -1050,7 +1052,7 @@ export const OFFICIAL_WIN_LIST: ManagerCareerRow[] = [
     name: 'Zay Daniels',
     status: 'retired',
     seasons: {
-      2024: s('8-8'),
+      2024: s('8-8', 'playoffs'),
     },
     record: '8-8',
     wins: 8,

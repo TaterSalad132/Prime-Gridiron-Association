@@ -60,7 +60,7 @@ const TOC_ITEMS = [
 const ARTICLE_1: ArticleClause[] = [
   {
     num: '1.1',
-    text: 'The league is the Professional Gridiron Association (the "PGA" or "the League").',
+    text: 'The league is the Prime Gridiron Association (the "PGA" or "the League").',
   },
   {
     num: '1.2',
@@ -230,7 +230,7 @@ const ARTICLE_6: ArticleClause[] = [
   },
   {
     num: '6.5',
-    text: 'The playoff winner is crowned Champion of the Professional Gridiron Association.',
+    text: 'The playoff winner is crowned Champion of the Prime Gridiron Association.',
   },
   {
     num: '6.6',
@@ -441,7 +441,7 @@ export function RulesView({
           <p className="text-sm sm:text-base text-[#B7CEC0] max-w-2xl leading-relaxed">
             {section === 'offseason'
               ? 'One shared league board to recommend rule changes for the January Owners Meeting and vote on open offseason ballot items.'
-              : 'Official rules of the Professional Gridiron Association — covering membership, rosters, full-PPR scoring, playoffs, FAAB, trading, rookie drafts, conduct, and amendments.'}
+              : 'Official rules of the Prime Gridiron Association — covering membership, rosters, full-PPR scoring, playoffs, FAAB, trading, rookie drafts, conduct, and amendments.'}
           </p>
         </div>
 
